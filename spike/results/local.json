@@ -1,0 +1,98 @@
+{
+  "mode": "local",
+  "chrome": "158.0.8127.37",
+  "cpu": "Apple A18 Pro",
+  "systemMemoryBytes": 8589934592,
+  "passes": [
+    {
+      "corruptMs": 1945.6000000000024,
+      "scoreMs": 286.10000000000116,
+      "cleanRows": 2000,
+      "dirtyRows": 2458,
+      "injectedCells": 3801,
+      "oracleF1": 1,
+      "noOpF1": 0,
+      "versions": {
+        "python": "3.13.2",
+        "pandas": "2.3.3",
+        "numpy": "2.2.5"
+      },
+      "coldStartMs": 19131.60000000894,
+      "wasmHeapBytes": 75366400,
+      "chromeJsHeapBytes": 59195706,
+      "bytes": 13624340,
+      "sizes": {
+        "pyodide.mjs": 7375,
+        "pyodide-lock.json": 27669,
+        "pyodide.asm.js": 222788,
+        "python_stdlib.zip": 2424297,
+        "pyodide.asm.wasm": 2873439,
+        "six-1.17.0-py2.py3-none-any.whl": 11343,
+        "python_dateutil-2.9.0.post0-py2.py3-none-any.whl": 230186,
+        "pytz-2025.2-py2.py3-none-any.whl": 509519,
+        "numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 2824057,
+        "pandas-2.3.3-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 4493667
+      }
+    },
+    {
+      "corruptMs": 1939.1,
+      "scoreMs": 294.80000000000217,
+      "cleanRows": 2000,
+      "dirtyRows": 2458,
+      "injectedCells": 3801,
+      "oracleF1": 1,
+      "noOpF1": 0,
+      "versions": {
+        "python": "3.13.2",
+        "pandas": "2.3.3",
+        "numpy": "2.2.5"
+      },
+      "coldStartMs": 19392.80000001192,
+      "wasmHeapBytes": 75366400,
+      "chromeJsHeapBytes": 59204586,
+      "bytes": 13624340,
+      "sizes": {
+        "pyodide.mjs": 7375,
+        "pyodide-lock.json": 27669,
+        "pyodide.asm.js": 222788,
+        "python_stdlib.zip": 2424297,
+        "pyodide.asm.wasm": 2873439,
+        "six-1.17.0-py2.py3-none-any.whl": 11343,
+        "python_dateutil-2.9.0.post0-py2.py3-none-any.whl": 230186,
+        "pytz-2025.2-py2.py3-none-any.whl": 509519,
+        "numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 2824057,
+        "pandas-2.3.3-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 4493667
+      }
+    },
+    {
+      "corruptMs": 2244.2999999999993,
+      "scoreMs": 348.0999999999988,
+      "cleanRows": 2000,
+      "dirtyRows": 2458,
+      "injectedCells": 3801,
+      "oracleF1": 1,
+      "noOpF1": 0,
+      "versions": {
+        "python": "3.13.2",
+        "pandas": "2.3.3",
+        "numpy": "2.2.5"
+      },
+      "coldStartMs": 19599.39999999106,
+      "wasmHeapBytes": 75366400,
+      "chromeJsHeapBytes": 58632932,
+      "bytes": 13624340,
+      "sizes": {
+        "pyodide.mjs": 7375,
+        "pyodide-lock.json": 27669,
+        "pyodide.asm.js": 222788,
+        "python_stdlib.zip": 2424297,
+        "pyodide.asm.wasm": 2873439,
+        "six-1.17.0-py2.py3-none-any.whl": 11343,
+        "python_dateutil-2.9.0.post0-py2.py3-none-any.whl": 230186,
+        "pytz-2025.2-py2.py3-none-any.whl": 509519,
+        "numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 2824057,
+        "pandas-2.3.3-cp313-cp313-pyemscripten_2025_0_wasm32.whl": 4493667
+      }
+    }
+  ]
+}
