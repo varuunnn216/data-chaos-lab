@@ -46,22 +46,29 @@ def score(clean, dirty, repaired, ledger, schema):
     corrupted = dict(zip(dirty.index, dirty.itertuples(index=False, name=None)))
     injected = {}
     duplicates = set()
+    row_kinds = {}
     for entry in ledger:
         if entry.column is None:
             duplicates.add(entry.row_id)
+            row_kinds.setdefault(entry.source_id, set()).add(entry.kind)
         elif entry.row_id in truth:
             injected.setdefault((entry.row_id, entry.column), set()).add(entry.kind)
     injected = {
         (row, col): kinds for (row, col), kinds in injected.items()
         if not same(truth[row][clean.columns.get_loc(col)], corrupted[row][clean.columns.get_loc(col)])
     }
+    for (row, _), kinds in injected.items():
+        row_kinds.setdefault(row, set()).update(kinds)
     marker_index = {col: columns.index(unit[0]) for col, unit in schema.units.items()}
     fields = tuple(schema.fields.values())
     restored = 0
     changed = 0
     damage = 0
     valid = 0
-    by_type = {}
+    by_type = {
+        kind: {"injected": 0, "restored": 0, "correct_in_affected_rows": 0, "damaged_in_affected_rows": 0}
+        for kinds in row_kinds.values() for kind in kinds
+    }
     statuses = {}
     for row, original in truth.items():
         result = output.get(row)
@@ -87,12 +94,17 @@ def score(clean, dirty, repaired, ledger, schema):
                 restored += is_repair
                 statuses[row, col] = "fixed" if is_repair else "missed"
                 for kind in kinds:
-                    counts = by_type.setdefault(kind, {"injected": 0, "restored": 0})
+                    counts = by_type[kind]
                     counts["injected"] += 1
                     counts["restored"] += is_repair
-            elif not equivalent and was_changed:
-                damage += 1
-                statuses[row, col] = "damaged"
+            else:
+                is_damage = not equivalent and was_changed
+                for kind in row_kinds.get(row, ()):
+                    by_type[kind]["correct_in_affected_rows"] += 1
+                    by_type[kind]["damaged_in_affected_rows"] += is_damage
+                if is_damage:
+                    damage += 1
+                    statuses[row, col] = "damaged"
             if result is not None and field.valid(value):
                 valid += 1
     extra = set(output) - set(corrupted)

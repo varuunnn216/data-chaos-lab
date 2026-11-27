@@ -61,3 +61,17 @@ def test_rejects_invalid_intensity(intensity):
     schema = SCHEMAS["catalog"]
     with pytest.raises(ValueError, match="intensities|Intensities"):
         corrupt(generate("catalog", 0), schema, 0, {"missing": intensity})
+
+
+def test_per_type_damage_uses_correct_cells_in_affected_rows():
+    schema = SCHEMAS["orders"]
+    clean = generate("orders", 15)
+    dirty, ledger = corrupt(clean, schema, 23, {"invalid": 10})
+    repaired = oracle(dirty, ledger)
+    affected = ledger[0].row_id
+    outside = next(row for row in clean.index if row not in {change.row_id for change in ledger})
+    repaired.at[affected, "customer"] = "Unknown"
+    repaired.at[outside, "customer"] = "Unknown"
+    result = score(clean, dirty, repaired, ledger, schema)
+    assert result["damaged_cells"] == 2
+    assert result["per_type"]["invalid"]["damaged_in_affected_rows"] == 1
