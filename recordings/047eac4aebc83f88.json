@@ -1,0 +1,20 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v1",
+  "status": "paused_budget",
+  "attempts": [
+    {
+      "inputTokens": 1227,
+      "outputTokens": 520,
+      "latencyMs": 2349.6807500196155,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    }
+  ],
+  "code": null,
+  "repairRound": 1
+}

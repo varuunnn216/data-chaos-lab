@@ -1,0 +1,14 @@
+title = "Data Chaos Lab secrets"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "chaoslab-groq-api-key"
+description = "Groq API key"
+regex = '''\bgsk_[A-Za-z0-9_-]{20,}\b'''
+
+[[rules]]
+id = "chaoslab-google-ai-studio-key"
+description = "Google AI Studio API key"
+regex = '''(?:\bAIza[A-Za-z0-9_-]{30,}\b|\bAQ\.[A-Za-z0-9_-]{25,}\b)'''

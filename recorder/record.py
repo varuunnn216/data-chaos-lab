@@ -13,6 +13,7 @@ from chaoslab.chaos import PRESETS, corrupt
 from chaoslab.datasets import SCHEMAS, generate
 from chaoslab.validator import UnsafeCode, validate
 
+from .credentials import load_keys
 from .provider import ENDPOINTS, ProviderFailure, provider_request
 
 PROMPT_VERSION = "pandas-clean-v1"
@@ -81,7 +82,8 @@ def capture(provider, model, prompt, request, wait=sleep, previous=None):
             except BudgetReached:
                 return {"status": "paused_budget", "attempts": attempts, "code": None, "repairRound": round_index}
             except ProviderFailure as error:
-                attempts.append({"failureClass": "infrastructure", "reason": error.code})
+                attempts.append({"failureClass": "infrastructure", "reason": error.code,
+                                 "retryAfterSeconds": error.retry_after, **error.diagnostics})
                 if not error.retry or attempt == RETRY_LIMIT - 1:
                     return {"status": "infra_failed", "attempts": attempts, "code": None, "repairRound": round_index}
                 wait(max(2 ** attempt, error.retry_after))
@@ -116,6 +118,9 @@ class RequestBudget:
         day = now.date().isoformat()
         if state["day"] != day:
             state = {"day": day, "counts": {}, "last": {}}
+        stops = state.setdefault("stopped", [])
+        if self.provider in stops:
+            raise BudgetReached
         count = state["counts"].get(self.provider, 0)
         if sum(state["counts"].values()) >= self.daily or count >= self.rpd:
             raise BudgetReached
@@ -124,7 +129,15 @@ class RequestBudget:
         state["counts"][self.provider] = count + 1
         state["last"][self.provider] = datetime.now(timezone.utc).timestamp()
         atomic_json(self.path, state)
-        return provider_request(provider, model, prompt)
+        try:
+            return provider_request(provider, model, prompt)
+        except ProviderFailure as error:
+            if error.code == "rate_limit":
+                stops.append(self.provider)
+                atomic_json(self.path, state)
+                raise ProviderFailure(error.code, retry=False, retry_after=error.retry_after,
+                                      diagnostics=error.diagnostics) from None
+            raise
 
 
 def main():
@@ -141,6 +154,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("recordings"))
     parser.add_argument("--state", type=Path, default=Path("recorder/.budget.json"))
     args = parser.parse_args()
+    key_path = os.getenv("CHAOSLAB_KEYS_FILE")
+    if key_path:
+        try:
+            os.environ.update(load_keys(Path(key_path)))
+        except ValueError as error:
+            parser.error(str(error))
     if min(args.daily_budget, args.rpm, args.rpd) < 1:
         parser.error("Budgets and limits must be positive.")
     if not 0 <= args.dev_seed <= 0xffffffff or secret_present(args.model):

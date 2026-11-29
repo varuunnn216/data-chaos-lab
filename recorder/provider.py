@@ -1,4 +1,4 @@
-"""Provider HTTP transports. No provider error body is retained."""
+"""Provider transports with bounded, redacted error diagnostics."""
 
 from dataclasses import dataclass
 import json
@@ -33,11 +33,49 @@ class Reply:
 
 
 class ProviderFailure(Exception):
-    def __init__(self, code, retry=False, retry_after=0):
+    def __init__(self, code, retry=False, retry_after=0, diagnostics=None):
         super().__init__(code)
         self.code = code
         self.retry = retry
         self.retry_after = retry_after
+        self.diagnostics = diagnostics or {}
+
+
+def redact(text, keys, *, identifier=False):
+    if not isinstance(text, str):
+        return None
+    for key in sorted(filter(None, keys), key=len, reverse=True):
+        text = text.replace(key, "[REDACTED]")
+    text = re.sub(
+        r"(?i)\b(?:bearer|authorization|x-goog-api-key|api[_ -]?key|token|secret)\s*[:=]?\s*"
+        r"(?:(?:bearer|basic)\s+)?[A-Za-z0-9_.%+/=-]{8,}",
+        "[REDACTED]",
+        text,
+    )
+    text = re.sub(r"(?:\bgsk_|\bcsk-|\bsk-|\bAIza|\bAQ\.)[A-Za-z0-9_-]+", "[REDACTED]", text)
+    if not identifier or not re.fullmatch(r"[a-z]+(?:_[a-z]+)+", text):
+        text = re.sub(r"(?<![\w])[A-Za-z0-9_.%+/-]{28,}(?![\w])", "[REDACTED]", text)
+    return " ".join(text.split())[:350]
+
+
+def http_diagnostics(error, keys):
+    keys = tuple(keys)
+    diagnostics = {"httpStatus": error.code, "providerErrorType": None,
+                   "providerErrorCode": None, "providerErrorMessage": None}
+    try:
+        raw = error.read(8193)
+        if len(raw) > 8192:
+            return diagnostics
+        body = json.loads(raw)
+        info = body.get("error")
+        if isinstance(info, dict):
+            diagnostics["providerErrorType"] = redact(info.get("type") or info.get("status"), keys, identifier=True)
+            value = info.get("code")
+            diagnostics["providerErrorCode"] = value if type(value) is int else redact(value, keys, identifier=True)
+            diagnostics["providerErrorMessage"] = redact(info.get("message"), keys)
+    except (AttributeError, OSError, ValueError):
+        pass
+    return diagnostics
 
 
 def token(value):
@@ -97,12 +135,15 @@ def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter
             delay = max(0, min(120, int(error.headers.get("Retry-After", "0"))))
         except (AttributeError, ValueError):
             delay = 0
-        error.close()
+        try:
+            diagnostics = http_diagnostics(error, (os.getenv(name) for name, _ in ENDPOINTS.values() if name))
+        finally:
+            error.close()
         if status == 429:
-            raise ProviderFailure("rate_limit", True, delay) from None
+            raise ProviderFailure("rate_limit", True, delay, diagnostics) from None
         if 500 <= status < 600:
-            raise ProviderFailure("provider_unavailable", True, delay) from None
-        raise ProviderFailure("provider_http_error") from None
+            raise ProviderFailure("provider_unavailable", True, delay, diagnostics) from None
+        raise ProviderFailure("provider_http_error", retry_after=delay, diagnostics=diagnostics) from None
     except (TimeoutError, socket.timeout, URLError):
         raise ProviderFailure("transport_error", True) from None
     except (KeyError, IndexError, ValueError, TypeError, AttributeError):

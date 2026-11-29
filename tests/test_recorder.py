@@ -81,3 +81,38 @@ def test_budget_pause_preserves_validation_failure_for_resume():
     finish = capture("groq", "example-model", "Sample.", repaired, previous=paused)
     assert finish["status"] == "clean"
     assert len(finish["attempts"]) == 2
+
+
+def test_http_diagnostics_keep_status_and_redact_keys(monkeypatch):
+    import json
+
+    fake = "replacement-synthetic-credential"
+    monkeypatch.setenv("GROQ_API_KEY", fake)
+    body = {"error": {"type": "invalid_request_error", "code": "model_permission_blocked_project",
+                      "message": "Check " + fake + " and " + "gs" + "k_" + "X" * 35}}
+
+    def transport(request, timeout):
+        raise HTTPError(request.full_url, 403, "raw reason", Message(), BytesIO(json.dumps(body).encode()))
+
+    with pytest.raises(ProviderFailure) as error:
+        provider_request("groq", "example-model", "synthetic text", opener=transport)
+    assert error.value.diagnostics == {
+        "httpStatus": 403, "providerErrorType": "invalid_request_error",
+        "providerErrorCode": "model_permission_blocked_project", "providerErrorMessage": "Check [REDACTED] and [REDACTED]",
+    }
+
+
+def test_groq_smoke_sends_only_model_and_user_message(monkeypatch):
+    import json
+
+    monkeypatch.setenv("GROQ_API_KEY", "mock-credential")
+
+    def transport(request, timeout):
+        assert request.full_url == "https://api.groq.com/openai/v1/chat/completions"
+        assert json.loads(request.data) == {
+            "model": "openai/gpt-oss-20b",
+            "messages": [{"role": "user", "content": "Reply with OK."}],
+        }
+        return BytesIO(b'{"choices":[{"message":{"content":"OK"}}]}')
+
+    assert provider_request("groq", "openai/gpt-oss-20b", "Reply with OK.", opener=transport).source == "OK"

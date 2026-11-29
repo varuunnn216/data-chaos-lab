@@ -1,0 +1,24 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "orders",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v1",
+  "status": "clean",
+  "attempts": [
+    {
+      "inputTokens": 1107,
+      "outputTokens": 493,
+      "latencyMs": 16230.24083301425,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 1124,
+      "outputTokens": 522,
+      "latencyMs": 3210.4797500069253
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\n\ndef clean(df):\n    df = df.copy()\n    \n    # 1. Standardize column data and fix mixed-up values\n    # The sample shows status/country swapped in some rows\n    mask_swap = df['status'].isin(['US', 'IN']) & df['country'].isin(['delivered', 'pending', 'cancelled'])\n    df.loc[mask_swap, ['status', 'country']] = df.loc[mask_swap, ['country', 'status']].values\n    \n    # 2. Enforce constraints\n    # Invalid emails\n    email_pattern = r'[^@\\s]+@example\\.invalid'\n    df.loc[~df['email'].astype(str).str.match(email_pattern, na=False), 'email'] = np.nan\n    \n    # Order ID pattern\n    id_pattern = r'O[0-9]{5}'\n    df.loc[~df['order_id'].astype(str).str.match(id_pattern, na=False), 'order_id'] = np.nan\n    \n    # Quantity range [1, 24]\n    df.loc[(df['quantity'] < 1) | (df['quantity'] > 24), 'quantity'] = np.nan\n    \n    # Unit price range [0, 25000]\n    df.loc[(df['unit_price'] < 0) | (df['unit_price'] > 25000), 'unit_price'] = np.nan\n    \n    # Currency/Country mapping\n    valid_currencies = ['USD', 'INR']\n    valid_countries = ['US', 'IN']\n    df.loc[~df['currency'].isin(valid_currencies), 'currency'] = np.nan\n    df.loc[~df['country'].isin(valid_countries), 'country'] = np.nan\n    \n    # Status\n    valid_statuses = ['delivered', 'pending', 'cancelled']\n    df.loc[~df['status'].isin(valid_statuses), 'status'] = np.nan\n    \n    # 3. Remove duplicates\n    # Drop rows that are completely identical, keeping the first occurrence\n    df = df.drop_duplicates()\n    \n    return df"
+}
