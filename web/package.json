@@ -1,0 +1,26 @@
+{
+  "name": "data-chaos-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:assets": "python3 scripts/prepare_assets.py",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "lint": "tsc --noEmit",
+    "test": "vitest run src",
+    "test:e2e": "vite build --mode test --outDir dist-test && node --test e2e/*.test.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "playwright-core": "1.58.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  }
+}

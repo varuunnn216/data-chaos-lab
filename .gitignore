@@ -3,3 +3,9 @@ __pycache__/
 .pytest_cache/
 node_modules/
 spike/assets/
+web/dist/
+web/public/runtime/
+web/public/engine/
+web/dist-test/
+recorder/.budget.json
+recorder/.budget.tmp
