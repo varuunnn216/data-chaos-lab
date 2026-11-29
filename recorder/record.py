@@ -14,7 +14,7 @@ from chaoslab.datasets import SCHEMAS, generate
 from chaoslab.validator import UnsafeCode, validate
 
 from .credentials import load_keys
-from .provider import ENDPOINTS, ProviderFailure, provider_request
+from .provider import DISABLED_PROVIDERS, ENDPOINTS, ProviderFailure, provider_request
 
 PROMPT_VERSION = "pandas-clean-v1"
 TERMINAL_STATUSES = {"clean", "failed"}
@@ -151,9 +151,12 @@ def main():
     parser.add_argument("--rpm", type=int, required=True)
     parser.add_argument("--rpd", type=int, required=True)
     parser.add_argument("--confirm-free-tier", action="store_true", required=True)
+    parser.add_argument("--allow-disabled-provider", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("recordings"))
     parser.add_argument("--state", type=Path, default=Path("recorder/.budget.json"))
     args = parser.parse_args()
+    if args.provider in DISABLED_PROVIDERS and not args.allow_disabled_provider:
+        parser.error(f"Provider '{args.provider}' is disabled by default. Pass --allow-disabled-provider to override.")
     key_path = os.getenv("CHAOSLAB_KEYS_FILE")
     if key_path:
         try:

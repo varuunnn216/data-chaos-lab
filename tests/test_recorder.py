@@ -10,7 +10,7 @@ from recorder.record import BudgetReached, capture
 
 @pytest.mark.parametrize("status, reason", [(429, "rate_limit"), (503, "provider_unavailable")])
 def test_provider_error_is_classified_without_body(monkeypatch, status, reason):
-    monkeypatch.setenv("GROQ_API_KEY", "test-placeholder")
+    monkeypatch.setenv("CEREBRAS_API_KEY", "test-placeholder")
     headers = Message()
     headers["Retry-After"] = "4"
 
@@ -19,7 +19,7 @@ def test_provider_error_is_classified_without_body(monkeypatch, status, reason):
         raise HTTPError(request.full_url, status, "raw provider response", headers, BytesIO(b"private details"))
 
     with pytest.raises(ProviderFailure) as error:
-        provider_request("groq", "example-model", "synthetic only", opener=transport)
+        provider_request("cerebras", "example-model", "synthetic only", opener=transport)
     assert error.value.code == reason
     assert error.value.retry and error.value.retry_after == 4
     assert "raw provider" not in str(error.value)
@@ -87,7 +87,7 @@ def test_http_diagnostics_keep_status_and_redact_keys(monkeypatch):
     import json
 
     fake = "replacement-synthetic-credential"
-    monkeypatch.setenv("GROQ_API_KEY", fake)
+    monkeypatch.setenv("CEREBRAS_API_KEY", fake)
     body = {"error": {"type": "invalid_request_error", "code": "model_permission_blocked_project",
                       "message": "Check " + fake + " and " + "gs" + "k_" + "X" * 35}}
 
@@ -95,24 +95,99 @@ def test_http_diagnostics_keep_status_and_redact_keys(monkeypatch):
         raise HTTPError(request.full_url, 403, "raw reason", Message(), BytesIO(json.dumps(body).encode()))
 
     with pytest.raises(ProviderFailure) as error:
-        provider_request("groq", "example-model", "synthetic text", opener=transport)
-    assert error.value.diagnostics == {
-        "httpStatus": 403, "providerErrorType": "invalid_request_error",
-        "providerErrorCode": "model_permission_blocked_project", "providerErrorMessage": "Check [REDACTED] and [REDACTED]",
-    }
+        provider_request("cerebras", "example-model", "synthetic text", opener=transport)
+    assert error.value.diagnostics["httpStatus"] == 403
+    assert error.value.diagnostics["providerErrorType"] == "invalid_request_error"
+    assert error.value.diagnostics["providerErrorCode"] == "model_permission_blocked_project"
+    assert error.value.diagnostics["providerErrorMessage"] == "Check [REDACTED] and [REDACTED]"
+    snippet = error.value.diagnostics["responseSnippet"]
+    assert isinstance(snippet, str) and len(snippet) <= 300
+    assert fake not in snippet and "gsk_" not in snippet
 
 
-def test_groq_smoke_sends_only_model_and_user_message(monkeypatch):
-    import json
-
-    monkeypatch.setenv("GROQ_API_KEY", "mock-credential")
+def test_http_diagnostics_captures_sanitized_non_json_snippet(monkeypatch):
+    fake = "replacement-synthetic-credential"
+    monkeypatch.setenv("CEREBRAS_API_KEY", fake)
+    headers = Message()
+    headers["X-Secret-Header"] = "should-never-appear"
+    html_body = (
+        f"<html><body>403 Forbidden key={fake} token=gs" + "k_" + "Y" * 32
+        + " " + ("blocked " * 80) + "</body></html>"
+    )
 
     def transport(request, timeout):
-        assert request.full_url == "https://api.groq.com/openai/v1/chat/completions"
-        assert json.loads(request.data) == {
-            "model": "openai/gpt-oss-20b",
-            "messages": [{"role": "user", "content": "Reply with OK."}],
-        }
-        return BytesIO(b'{"choices":[{"message":{"content":"OK"}}]}')
+        raise HTTPError(request.full_url, 403, "Forbidden", headers, BytesIO(html_body.encode()))
 
-    assert provider_request("groq", "openai/gpt-oss-20b", "Reply with OK.", opener=transport).source == "OK"
+    with pytest.raises(ProviderFailure) as error:
+        provider_request("cerebras", "example-model", "synthetic text", opener=transport)
+    diag = error.value.diagnostics
+    assert diag["httpStatus"] == 403
+    assert diag["providerErrorType"] is None
+    assert diag["providerErrorCode"] is None
+    assert diag["providerErrorMessage"] is None
+    snippet = diag["responseSnippet"]
+    assert isinstance(snippet, str) and 0 < len(snippet) <= 300
+    assert "403 Forbidden" in snippet
+    assert fake not in snippet and "gsk_" not in snippet
+    assert "should-never-appear" not in snippet
+
+
+def test_groq_sdk_success_sends_model_and_user_message(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("GROQ_API_KEY", "mock-credential")
+    captured = {}
+
+    class FakeCompletions:
+        def create(self, *, model, messages):
+            captured["model"] = model
+            captured["messages"] = messages
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="OK"))],
+                usage=SimpleNamespace(prompt_tokens=12, completion_tokens=3),
+            )
+
+    def factory(*, api_key, timeout, max_retries):
+        captured["api_key"] = api_key
+        captured["timeout"] = timeout
+        captured["max_retries"] = max_retries
+        return SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+
+    reply = provider_request("groq", "openai/gpt-oss-20b", "Reply with OK.", groq_client_factory=factory)
+    assert reply.source == "OK"
+    assert reply.input_tokens == 12 and reply.output_tokens == 3
+    assert captured["max_retries"] == 0
+    assert captured["model"] == "openai/gpt-oss-20b"
+    assert captured["messages"] == [{"role": "user", "content": "Reply with OK."}]
+
+
+def test_groq_sdk_error_captures_sanitized_snippet_without_headers(monkeypatch):
+    from types import SimpleNamespace
+    import groq
+    import httpx
+
+    fake = "replacement-synthetic-credential"
+    monkeypatch.setenv("GROQ_API_KEY", fake)
+    raw_body = (
+        f"<html>403 Blocked {fake} gs" + "k_" + "Z" * 30 + " " + ("edge " * 90) + "</html>"
+    ).encode()
+    req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    resp = httpx.Response(403, request=req, content=raw_body, headers={"X-Leak-Header": "never-log"})
+
+    class FailingCompletions:
+        def create(self, **kwargs):
+            raise groq.PermissionDeniedError("Forbidden", response=resp, body=None)
+
+    def factory(**kwargs):
+        return SimpleNamespace(chat=SimpleNamespace(completions=FailingCompletions()))
+
+    with pytest.raises(ProviderFailure) as error:
+        provider_request("groq", "openai/gpt-oss-20b", "Reply with OK.", groq_client_factory=factory)
+    assert error.value.code == "provider_http_error"
+    diag = error.value.diagnostics
+    assert diag["httpStatus"] == 403
+    assert isinstance(diag["responseSnippet"], str) and 0 < len(diag["responseSnippet"]) <= 300
+    assert "403 Blocked" in diag["responseSnippet"]
+    assert fake not in diag["responseSnippet"]
+    assert "gsk_" not in diag["responseSnippet"]
+    assert "never-log" not in diag["responseSnippet"]

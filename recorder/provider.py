@@ -16,6 +16,7 @@ ENDPOINTS = {
     "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/models/"),
     "ollama": ("", "http://127.0.0.1:11434/v1/chat/completions"),
 }
+DISABLED_PROVIDERS = frozenset({"ollama"})
 MAX_RESPONSE = 128_000
 
 
@@ -58,15 +59,38 @@ def redact(text, keys, *, identifier=False):
     return " ".join(text.split())[:350]
 
 
-def http_diagnostics(error, keys):
+def sanitize_snippet(raw, keys, *, limit=300):
+    if isinstance(raw, bytes):
+        text = raw.decode("utf-8", errors="replace")
+    elif isinstance(raw, str):
+        text = raw
+    else:
+        return None
+    cleaned = redact(text, keys)
+    if not cleaned:
+        return None
+    return cleaned[:limit]
+
+
+def body_diagnostics(status, raw, keys):
     keys = tuple(keys)
-    diagnostics = {"httpStatus": error.code, "providerErrorType": None,
-                   "providerErrorCode": None, "providerErrorMessage": None}
+    diagnostics = {
+        "httpStatus": status,
+        "providerErrorType": None,
+        "providerErrorCode": None,
+        "providerErrorMessage": None,
+        "responseSnippet": sanitize_snippet(raw, keys),
+    }
+    if isinstance(raw, str):
+        raw_bytes = raw.encode("utf-8", errors="replace")
+    elif isinstance(raw, bytes):
+        raw_bytes = raw
+    else:
+        return diagnostics
+    if len(raw_bytes) > 8192:
+        return diagnostics
     try:
-        raw = error.read(8193)
-        if len(raw) > 8192:
-            return diagnostics
-        body = json.loads(raw)
+        body = json.loads(raw_bytes)
         info = body.get("error")
         if isinstance(info, dict):
             diagnostics["providerErrorType"] = redact(info.get("type") or info.get("status"), keys, identifier=True)
@@ -78,17 +102,82 @@ def http_diagnostics(error, keys):
     return diagnostics
 
 
+def http_diagnostics(error, keys):
+    try:
+        raw = error.read(8193)
+    except (AttributeError, OSError, ValueError):
+        raw = None
+    return body_diagnostics(error.code, raw, keys)
+
+
+def _retry_after(headers):
+    try:
+        return max(0, min(120, int(headers.get("Retry-After", "0"))))
+    except (AttributeError, ValueError, TypeError):
+        return 0
+
+
+def _raise_http_failure(status, delay, diagnostics):
+    if status == 429:
+        raise ProviderFailure("rate_limit", True, delay, diagnostics) from None
+    if 500 <= status < 600:
+        raise ProviderFailure("provider_unavailable", True, delay, diagnostics) from None
+    raise ProviderFailure("provider_http_error", retry_after=delay, diagnostics=diagnostics) from None
+
+
+def _groq_sdk_request(model, prompt, key, *, client_factory=None, clock=perf_counter):
+    import groq
+
+    factory = client_factory or groq.Groq
+    keys = tuple(os.getenv(name) for name, _ in ENDPOINTS.values() if name)
+    before = clock()
+    try:
+        client = factory(api_key=key, timeout=45.0, max_retries=0)
+        completion = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        source = completion.choices[0].message.content
+        usage = getattr(completion, "usage", None)
+        counts = token(getattr(usage, "prompt_tokens", None)), token(getattr(usage, "completion_tokens", None))
+        if not isinstance(source, str):
+            raise ProviderFailure("invalid_response")
+        return Reply(source, *counts, (clock() - before) * 1000)
+    except groq.APIStatusError as error:
+        status = getattr(error, "status_code", None)
+        response = getattr(error, "response", None)
+        delay = _retry_after(getattr(response, "headers", None))
+        raw = None
+        if response is not None:
+            try:
+                raw = response.content[:8193]
+            except (AttributeError, OSError, ValueError):
+                raw = getattr(response, "text", None)
+        if raw is None and getattr(error, "body", None) is not None:
+            raw = json.dumps(error.body) if isinstance(error.body, (dict, list)) else str(error.body)
+        diagnostics = body_diagnostics(status, raw, keys)
+        _raise_http_failure(status or 0, delay, diagnostics)
+    except (groq.APITimeoutError, groq.APIConnectionError):
+        raise ProviderFailure("transport_error", True) from None
+    except ProviderFailure:
+        raise
+    except (KeyError, IndexError, ValueError, TypeError, AttributeError):
+        raise ProviderFailure("invalid_response") from None
+
+
 def token(value):
     return value if type(value) is int and value >= 0 else None
 
 
-def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter):
+def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter, groq_client_factory=None):
     env, endpoint = ENDPOINTS[provider]
     key = os.getenv(env) if env else None
     if env and not key:
         raise ProviderFailure("missing_credentials")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}", model):
         raise ProviderFailure("invalid_model_identifier")
+    if provider == "groq":
+        return _groq_sdk_request(model, prompt, key, client_factory=groq_client_factory, clock=clock)
     headers = {"Content-Type": "application/json"}
     if provider == "gemini":
         headers["x-goog-api-key"] = key
@@ -131,19 +220,12 @@ def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter
         return Reply(source, *counts, (clock() - before) * 1000)
     except HTTPError as error:
         status = error.code
-        try:
-            delay = max(0, min(120, int(error.headers.get("Retry-After", "0"))))
-        except (AttributeError, ValueError):
-            delay = 0
+        delay = _retry_after(error.headers)
         try:
             diagnostics = http_diagnostics(error, (os.getenv(name) for name, _ in ENDPOINTS.values() if name))
         finally:
             error.close()
-        if status == 429:
-            raise ProviderFailure("rate_limit", True, delay, diagnostics) from None
-        if 500 <= status < 600:
-            raise ProviderFailure("provider_unavailable", True, delay, diagnostics) from None
-        raise ProviderFailure("provider_http_error", retry_after=delay, diagnostics=diagnostics) from None
+        _raise_http_failure(status, delay, diagnostics)
     except (TimeoutError, socket.timeout, URLError):
         raise ProviderFailure("transport_error", True) from None
     except (KeyError, IndexError, ValueError, TypeError, AttributeError):
