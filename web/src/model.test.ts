@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cellState, initial, keyOf, labels, percent, prepareDiff, readRoute,
+  cellState, evalRowState, initial, keyOf, labels, percent, prepareDiff, readRoute,
   renderCell, replayKey, route, sanitizeWorkerError, summarize, visibleDiffRows,
 } from "./model";
 import type { Config, Kind, Run, Summary } from "./model";
@@ -195,5 +195,19 @@ describe("error state sanitization", () => {
     expect(sanitizeWorkerError("raw string")).toBe("The cleaner could not complete this run.");
     expect(sanitizeWorkerError(new Error(""))).toBe("The cleaner could not complete this run.");
     expect(sanitizeWorkerError(null, "Custom fallback")).toBe("Custom fallback");
+  });
+});
+
+describe("held-out leaderboard row states", () => {
+  it("reports 'no recording' distinctly when no recording was evaluated", () => {
+    expect(evalRowState({ hasRecording: false, ok: 0, agentFailures: 0 })).toBe("no recording");
+  });
+
+  it("reports 'agent failed' when a recording exists but all trials failed", () => {
+    expect(evalRowState({ hasRecording: true, ok: 0, agentFailures: 60 })).toBe("agent failed");
+  });
+
+  it("reports 'ok' when at least one evaluated trial succeeded", () => {
+    expect(evalRowState({ hasRecording: true, ok: 120, agentFailures: 0 })).toBe("ok");
   });
 });

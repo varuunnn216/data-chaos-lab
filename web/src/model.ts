@@ -34,6 +34,38 @@ export type Run = Summary & {
   statuses: [number, number, Status][]; duplicates: number[]; code: string; plan: string;
 };
 export type ReplayIndex = { runs: Summary[]; presets: Record<typeof levels[number], Record<Kind, number>>; kinds: Kind[]; seeds: number[] };
+export type StatBounds = { mean: number; min: number; max: number };
+export type EvalRow = {
+  id: string;
+  label: string;
+  promptVersion: string;
+  coveredDatasets: string | null;
+  hasRecording: boolean;
+  trials: number;
+  uniqueCases: number;
+  ok: number;
+  agentFailures: number;
+  infraFailures: number;
+  f1: StatBounds | null;
+  recovery: StatBounds | null;
+  damage: StatBounds | null;
+  idempotent: string | null;
+};
+export type CoverageRow = {
+  model: string;
+  promptVersion: string;
+  datasets: Record<Dataset, string>;
+};
+export type EvalSummary = {
+  status: string;
+  caveat: string;
+  seeds: number[];
+  seedsSha256: string | null;
+  uniqueCasesTotal: number;
+  totalTrials: number;
+  rows: EvalRow[];
+  coverage: CoverageRow[];
+};
 export const initial: Config = { dataset: "orders", seed: 77, level: "rough", agent: "baseline" };
 export const percent = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 export const replayKey = (cfg: Config) => [cfg.dataset, cfg.seed, cfg.level, cfg.agent].join("-");
@@ -42,6 +74,12 @@ export const renderCell = (value: unknown) =>
   value == null ? "∅" : typeof value === "number"
     ? new Intl.NumberFormat("en", { maximumFractionDigits: 4, useGrouping: false }).format(value)
     : String(value);
+
+export function evalRowState(row: Pick<EvalRow, "hasRecording" | "ok" | "agentFailures">): "no recording" | "agent failed" | "ok" {
+  if (!row.hasRecording) return "no recording";
+  if (row.ok === 0 && row.agentFailures > 0) return "agent failed";
+  return "ok";
+}
 
 export function prepareDiff(run: Pick<Run, "statuses" | "injected" | "duplicates" | "dirty" | "cleaned">) {
   const status = new Map(run.statuses.map(([row, col, state]) => [keyOf(row, col), state]));
