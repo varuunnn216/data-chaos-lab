@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 
+from chaoslab import baseline
 from chaoslab.chaos import KINDS, PRESETS, corrupt
 from chaoslab.datasets import SCHEMAS, generate
 from chaoslab.ledger import replay
@@ -75,3 +76,13 @@ def test_per_type_damage_uses_correct_cells_in_affected_rows():
     result = score(clean, dirty, repaired, ledger, schema)
     assert result["damaged_cells"] == 2
     assert result["per_type"]["invalid"]["damaged_in_affected_rows"] == 1
+
+
+@pytest.mark.parametrize("name", SCHEMAS)
+@pytest.mark.parametrize("seed", (23, 77))
+def test_baseline_is_idempotent(name, seed):
+    schema = SCHEMAS[name]
+    dirty, _ = corrupt(generate(name, seed), schema, seed, PRESETS["brutal"])
+    once = baseline.clean(dirty, name)
+    twice = baseline.clean(once, name)
+    pd.testing.assert_frame_equal(once, twice)

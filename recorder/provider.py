@@ -17,6 +17,7 @@ ENDPOINTS = {
     "ollama": ("", "http://127.0.0.1:11434/v1/chat/completions"),
 }
 DISABLED_PROVIDERS = frozenset({"ollama"})
+DEFAULT_GROQ_MAX_COMPLETION_TOKENS = 6000
 MAX_RESPONSE = 128_000
 
 
@@ -125,18 +126,32 @@ def _raise_http_failure(status, delay, diagnostics):
     raise ProviderFailure("provider_http_error", retry_after=delay, diagnostics=diagnostics) from None
 
 
-def _groq_sdk_request(model, prompt, key, *, client_factory=None, clock=perf_counter):
+def _groq_sdk_request(
+    model,
+    prompt,
+    key,
+    *,
+    client_factory=None,
+    clock=perf_counter,
+    max_completion_tokens=DEFAULT_GROQ_MAX_COMPLETION_TOKENS,
+    reasoning_effort=None,
+):
     import groq
 
     factory = client_factory or groq.Groq
     keys = tuple(os.getenv(name) for name, _ in ENDPOINTS.values() if name)
+    params = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_completion_tokens": max_completion_tokens,
+    }
+    effort = reasoning_effort if reasoning_effort is not None else ("low" if "gpt-oss" in model else None)
+    if effort:
+        params["reasoning_effort"] = effort
     before = clock()
     try:
         client = factory(api_key=key, timeout=45.0, max_retries=0)
-        completion = client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-        )
+        completion = client.chat.completions.create(**params)
         source = completion.choices[0].message.content
         usage = getattr(completion, "usage", None)
         counts = token(getattr(usage, "prompt_tokens", None)), token(getattr(usage, "completion_tokens", None))
@@ -169,7 +184,17 @@ def token(value):
     return value if type(value) is int and value >= 0 else None
 
 
-def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter, groq_client_factory=None):
+def provider_request(
+    provider,
+    model,
+    prompt,
+    *,
+    opener=None,
+    clock=perf_counter,
+    groq_client_factory=None,
+    max_completion_tokens=DEFAULT_GROQ_MAX_COMPLETION_TOKENS,
+    reasoning_effort=None,
+):
     env, endpoint = ENDPOINTS[provider]
     key = os.getenv(env) if env else None
     if env and not key:
@@ -177,7 +202,15 @@ def provider_request(provider, model, prompt, *, opener=None, clock=perf_counter
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}", model):
         raise ProviderFailure("invalid_model_identifier")
     if provider == "groq":
-        return _groq_sdk_request(model, prompt, key, client_factory=groq_client_factory, clock=clock)
+        return _groq_sdk_request(
+            model,
+            prompt,
+            key,
+            client_factory=groq_client_factory,
+            clock=clock,
+            max_completion_tokens=max_completion_tokens,
+            reasoning_effort=reasoning_effort,
+        )
     headers = {"Content-Type": "application/json"}
     if provider == "gemini":
         headers["x-goog-api-key"] = key
