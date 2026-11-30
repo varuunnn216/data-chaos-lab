@@ -5,8 +5,20 @@
   "devSeed": 23,
   "pass": 1,
   "promptVersion": "pandas-clean-v2",
-  "status": "paused_budget",
-  "attempts": [],
-  "code": null,
-  "repairRound": 0
+  "status": "clean",
+  "attempts": [
+    {
+      "inputTokens": 2473,
+      "outputTokens": 517,
+      "latencyMs": 2378.852374997223,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2490,
+      "outputTokens": 469,
+      "latencyMs": 3221.37612500228
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\n\ndef clean(df):\n    df = df.copy()\n    \n    df[\"device_id\"] = df[\"device_id\"].astype(str).str.strip().str.upper()\n    df = df[df[\"device_id\"].str.match(r\"D[0-9]{3}\", na=False)]\n    \n    df[\"timestamp\"] = pd.to_datetime(df[\"timestamp\"], utc=False, format=\"mixed\")\n    \n    df[\"temperature_unit\"] = df[\"temperature_unit\"].astype(str).str.strip().str.upper()\n    df.loc[~df[\"temperature_unit\"].isin([\"C\", \"F\"]), \"temperature_unit\"] = np.nan\n    \n    mask_c = df[\"temperature_unit\"] == \"C\"\n    mask_f = df[\"temperature_unit\"] == \"F\"\n    df.loc[mask_f, \"temperature\"] = (df.loc[mask_f, \"temperature\"] - 32) * 5 / 9\n    df[\"temperature_unit\"] = \"C\"\n    \n    df.loc[~df[\"temperature\"].between(-90, 200, inclusive=\"both\"), \"temperature\"] = np.nan\n    df.loc[~df[\"humidity\"].between(0, 100, inclusive=\"both\"), \"humidity\"] = np.nan\n    df.loc[~df[\"battery\"].between(0, 100, inclusive=\"both\"), \"battery\"] = np.nan\n    \n    df[\"firmware\"] = df[\"firmware\"].astype(str).str.replace(r\"[^\\d\\.]\", \"\", regex=True)\n    \n    df[\"status\"] = df[\"status\"].astype(str).str.strip().str.lower()\n    df.loc[~df[\"status\"].isin([\"online\", \"degraded\", \"offline\"]), \"status\"] = np.nan\n    \n    df = df.drop_duplicates(subset=[\"device_id\", \"timestamp\"], keep=\"first\")\n    \n    return df"
 }

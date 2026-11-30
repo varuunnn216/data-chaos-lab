@@ -6,7 +6,13 @@
   "pass": 1,
   "promptVersion": "pandas-clean-v2",
   "status": "paused_budget",
-  "attempts": [],
+  "attempts": [
+    {
+      "failureClass": "infrastructure",
+      "reason": "transport_error",
+      "retryAfterSeconds": 0
+    }
+  ],
   "code": null,
   "repairRound": 0
 }

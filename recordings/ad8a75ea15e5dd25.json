@@ -5,7 +5,7 @@
   "devSeed": 23,
   "pass": 1,
   "promptVersion": "pandas-clean-v2",
-  "status": "infra_failed",
+  "status": "failed",
   "attempts": [
     {
       "inputTokens": 2590,
@@ -38,8 +38,21 @@
       "providerErrorCode": 503,
       "providerErrorMessage": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
       "responseSnippet": "{ \"error\": { \"code\": 503, \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\", \"status\": \"UNAVAILABLE\" } }"
+    },
+    {
+      "inputTokens": 2607,
+      "outputTokens": 578,
+      "latencyMs": 12801.33499999647,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2607,
+      "outputTokens": 653,
+      "latencyMs": 18081.595000025118,
+      "failureClass": "agent",
+      "reason": "validation_failed"
     }
   ],
-  "code": null,
-  "repairRound": 1
+  "code": null
 }
