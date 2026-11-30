@@ -1,0 +1,12 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "paused_budget",
+  "attempts": [],
+  "code": null,
+  "repairRound": 0
+}

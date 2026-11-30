@@ -1,0 +1,23 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "sensors",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "infra_failed",
+  "attempts": [
+    {
+      "failureClass": "infrastructure",
+      "reason": "rate_limit",
+      "retryAfterSeconds": 22,
+      "httpStatus": 429,
+      "providerErrorType": "tokens",
+      "providerErrorCode": "rate_limit_exceeded",
+      "providerErrorMessage": "Rate limit reached for model `openai/gpt-oss-20b` in organization `[REDACTED]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6704, Requested 4154. Please try again in 21.435s. Need more tokens? Upgrade to Dev Tier today at https:[REDACTED]",
+      "responseSnippet": "{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `[REDACTED]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6704, Requested 4154. Please try again in 21.435s. Need more tokens? Upgrade to Dev Tier today at https:[REDACTED]\",\"type\":\"tokens"
+    }
+  ],
+  "code": null,
+  "repairRound": 0
+}

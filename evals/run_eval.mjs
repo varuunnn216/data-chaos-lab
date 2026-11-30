@@ -1,15 +1,31 @@
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { dirname, extname, resolve } from "node:path";
 import os from "node:os";
 
 const root = resolve(new URL("..", import.meta.url).pathname);
 const requireFromSpike = createRequire(resolve(root, "spike/package.json"));
 const { chromium } = requireFromSpike("playwright-core");
 
-const seedsDoc = JSON.parse(await readFile(resolve(root, "evals/held_out_seeds.json"), "utf8"));
-const seeds = seedsDoc.seeds;
+function parseArgs(argv) {
+  const opts = {
+    seedsFile: "evals/held_out_seeds.json",
+    seeds: null,
+    out: "evals/results/interim.json",
+    label: "INTERIM",
+  };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--seeds-file") opts.seedsFile = argv[++i];
+    else if (argv[i] === "--seeds") opts.seeds = argv[++i].split(",").map(Number);
+    else if (argv[i] === "--out") opts.out = argv[++i];
+    else if (argv[i] === "--label") opts.label = argv[++i];
+  }
+  return opts;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+const seeds = opts.seeds ?? JSON.parse(await readFile(resolve(root, opts.seedsFile), "utf8")).seeds;
 const datasets = ["orders", "sensors", "catalog"];
 const levels = ["calm", "rough", "brutal"];
 
@@ -23,7 +39,8 @@ for (const file of recFiles) {
   const data = JSON.parse(await readFile(resolve(recDir, file), "utf8"));
   if (data.status !== "clean" || !data.code) continue;
   const slug = file.replace(/\.json$/, "");
-  const id = `${data.provider}/${data.model} (pass ${data.pass})`;
+  const pv = data.promptVersion ?? "pandas-clean-v1";
+  const id = `${data.provider}/${data.model} [${pv}, pass ${data.pass}]`;
   recordingsByDataset[data.dataset].push({ id, kind: "recorded", slug, code: data.code });
   recordedAgents.push({
     id,
@@ -33,7 +50,7 @@ for (const file of recFiles) {
     dataset: data.dataset,
     devSeed: data.devSeed,
     pass: data.pass,
-    promptVersion: data.promptVersion,
+    promptVersion: pv,
     attempts: data.attempts.length,
   });
 }
@@ -236,7 +253,7 @@ try {
   if (context) await context.close();
 
   const out = {
-    label: "INTERIM",
+    label: opts.label,
     startedAt,
     completedAt: new Date().toISOString(),
     elapsedSeconds: (Date.now() - tStart) / 1000,
@@ -257,9 +274,10 @@ try {
     trials: allTrials,
   };
 
-  await mkdir(resolve(root, "evals/results"), { recursive: true });
-  await writeFile(resolve(root, "evals/results/interim.json"), JSON.stringify(out, null, 2) + "\n");
-  console.log(`Wrote evals/results/interim.json (${allTrials.length} trials across ${out.uniqueCasesTotal} unique cases)`);
+  const outPath = resolve(root, opts.out);
+  await mkdir(dirname(outPath), { recursive: true });
+  await writeFile(outPath, JSON.stringify(out, null, 2) + "\n");
+  console.log(`Wrote ${opts.out} (${allTrials.length} trials across ${out.uniqueCasesTotal} unique cases)`);
 } finally {
   await browser?.close();
   server.close();
