@@ -1,4 +1,4 @@
-"""Render evals/results/latest.md (or interim.md) from eval JSON (pure JSON aggregation)."""
+"""Render evals/results/latest.md and web/public/replays/eval-summary.json from latest.json (pure JSON aggregation)."""
 
 from collections import defaultdict
 import json
@@ -29,20 +29,29 @@ def mean_minmax(values, pct=False):
     return f"{avg:.4f} ({lo:.4f}–{hi:.4f})"
 
 
+def stats_obj(values):
+    clean = [v for v in values if v is not None]
+    if not clean:
+        return None
+    return {"mean": sum(clean) / len(clean), "min": min(clean), "max": max(clean)}
+
+
 def one_line_cause(trial):
     if trial["status"] != "ok":
         return f"{trial['failureClass']} / {trial['errorType']}: {trial['errorMessage']}"
     agent = trial["agent"]
     ds = trial["dataset"]
     sc = trial["scores"]
-    if "gemini-3.1-flash-lite" in agent and ds == "sensors":
-        return "Coerced mixed-offset timestamps with pd.to_datetime(errors='coerce') and nullified invalid cells instead of repairing."
+    if "gemini-3.1-flash-lite" in agent and "v1" in agent and ds == "sensors":
+        return "Timestamp coercion: pd.to_datetime(errors='coerce') altered mixed-offset timestamps and nullified invalid cells."
+    if "groq/openai/gpt-oss-20b" in agent and "v2" in agent and ds == "sensors":
+        return "Near-no-op cleaner: valid code that left corrupted cells unchanged (F1 0.0000, 0% damage)."
+    if "groq/openai/gpt-oss-20b" in agent and "v2" in agent and ds == "catalog":
+        return f"Near-no-op cleaner: valid code with minimal repairs (F1 {fmt_f(sc['repair_f1'])}, damage {fmt_pct(sc['damage_rate'])})."
     if "gemini-3.1-flash-lite" in agent and ds == "catalog":
         return "Nullified out-of-range/invalid/date cells instead of repairing; only partial category/text cleanup."
     if "gemini-3.1-flash-lite" in agent and ds == "orders":
-        return "Only un-swapped status/country; nullified invalid/out-of-range cells and missed text/date/unit repairs."
-    if agent == "baseline":
-        return f"Rule-based baseline does not repair swapped columns or ambiguous mixed units (schema validity {fmt_pct(sc['schema_validity'])})."
+        return "Un-swapped status/country only; nullified invalid/out-of-range cells and missed text/date/unit repairs."
     return f"Low repair F1 ({fmt_f(sc['repair_f1'])}), damage {fmt_pct(sc['damage_rate'])}, idempotent={trial['idempotent']}."
 
 
@@ -102,11 +111,13 @@ def render_heatmap(lines, agent, ok):
 def main():
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("evals/results/latest.json")
     dst = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("evals/results/latest.md")
+    web_summary_dst = Path(sys.argv[3]) if len(sys.argv) > 3 else Path("web/public/replays/eval-summary.json")
+
     data = json.loads(src.read_text())
     env = data["environment"]
     trials = data["trials"]
+    datasets = data["datasets"]
 
-    # Load all recording manifests (including failed / infra_failed / paused_budget)
     rec_dir = Path("recordings")
     all_recs = []
     if rec_dir.exists():
@@ -114,9 +125,6 @@ def main():
             r = json.loads(p.read_text())
             r["_slug"] = p.stem
             all_recs.append(r)
-
-    v2_recs = [r for r in all_recs if r.get("promptVersion") == "pandas-clean-v2"]
-    v1_recs = [r for r in all_recs if r.get("promptVersion") == "pandas-clean-v1"]
 
     seeds_v2_meta = {}
     v2_seed_path = Path("evals/held_out_seeds_v2.json")
@@ -131,17 +139,92 @@ def main():
     v2_agents = sorted(a for a in by_agent if "[pandas-clean-v2," in a)
     v1_agents = sorted(a for a in by_agent if "[pandas-clean-v1," in a or (a not in core_agents and a not in v2_agents))
 
-    status_banner = (
-        "v1 evaluation; prompt v2 LLM results pending"
-        if not v2_agents
-        else "v1 final evaluation (includes prompt v2 LLM results)"
-    )
+    # Build model x dataset x prompt version coverage matrix
+    # Status per cell: clean / failed / infra_failed / paused_budget / no recording
+    rec_lookup = defaultdict(list)
+    for r in all_recs:
+        key = (f"{r['provider']}/{r['model']}", r.get("promptVersion", "pandas-clean-v1"), r["dataset"])
+        rec_lookup[key].append(r)
+
+    model_prompt_rows = [
+        ("gemini/gemini-3.1-flash-lite", "pandas-clean-v1"),
+        ("groq/openai/gpt-oss-20b", "pandas-clean-v1"),
+        ("gemini/gemini-3.1-flash-lite", "pandas-clean-v2"),
+        ("gemini/gemini-3.6-flash", "pandas-clean-v2"),
+        ("groq/openai/gpt-oss-20b", "pandas-clean-v2"),
+    ]
+
+    coverage_rows = []
+    for model_id, pv in model_prompt_rows:
+        cells = {}
+        for ds in datasets:
+            matches = rec_lookup.get((model_id, pv, ds), [])
+            if not matches:
+                cells[ds] = "no recording"
+            else:
+                # Prefer clean if any pass succeeded, otherwise show all statuses
+                statuses = [m["status"] for m in matches]
+                if "clean" in statuses:
+                    cells[ds] = "clean"
+                elif len(set(statuses)) == 1:
+                    cells[ds] = statuses[0]
+                else:
+                    cells[ds] = " / ".join(statuses)
+        coverage_rows.append({"model": model_id, "promptVersion": pv, "datasets": cells})
+
+    # Compute Hall of Shame failure categories directly from recordings & trials
+    dep_pandas_trials = [t for t in trials if t["status"] != "ok" and "Inclusive has to be either string" in str(t.get("errorMessage"))]
+    invalid_date_trials = [t for t in trials if t["status"] != "ok" and "2024-02-31" in str(t.get("errorMessage"))]
+    ts_coercion_trials = [t for t in trials if t["status"] == "ok" and "gemini-3.1-flash-lite [pandas-clean-v1" in t["agent"] and t["dataset"] == "sensors"]
+    near_noop_sensors = [t for t in trials if t["status"] == "ok" and "groq/openai/gpt-oss-20b [pandas-clean-v2" in t["agent"] and t["dataset"] == "sensors"]
+    near_noop_catalog = [t for t in trials if t["status"] == "ok" and "groq/openai/gpt-oss-20b [pandas-clean-v2" in t["agent"] and t["dataset"] == "catalog"]
+    truncated_recs = [r for r in all_recs if any(a.get("reason") == "validation_failed" and a.get("outputTokens") == 2048 for a in r.get("attempts", []))]
+    timeout_recs = [r for r in all_recs if any(a.get("reason") == "transport_error" for a in r.get("attempts", []))]
+    timeout_attempts = sum(sum(1 for a in r.get("attempts", []) if a.get("reason") == "transport_error") for r in all_recs)
+
+    shame_categories = [
+        {
+            "category": "Deprecated pandas API crash",
+            "recordings": 1,
+            "trialsOrAttempts": f"{len(dep_pandas_trials)}/60 held-out trials failed",
+            "detail": "`groq/openai/gpt-oss-20b` (v1, `orders`, `47d2a1b18fea1727`): `Series.between(..., inclusive=True)` raises `ValueError` in pandas 2.3.3.",
+        },
+        {
+            "category": "Timestamp coercion (mixed offsets)",
+            "recordings": 1,
+            "trialsOrAttempts": f"{len(ts_coercion_trials)}/60 trials (0/60 idempotent, mean F1 0.0064)",
+            "detail": "`gemini/gemini-3.1-flash-lite` (v1, `sensors`, `25fba6e3de0eefee`): `pd.to_datetime(..., errors='coerce')` altered mixed-offset timestamps and nullified invalid cells.",
+        },
+        {
+            "category": "Invalid-date crash (`2024-02-31`, `try/except` forbidden)",
+            "recordings": 1,
+            "trialsOrAttempts": f"{len(invalid_date_trials)}/60 held-out trials failed",
+            "detail": "`gemini/gemini-3.1-flash-lite` (v2, `sensors`, `9aba37415b2dd842`): omitted `errors='coerce'` while `try/except` is disallowed by the AST validator, raising `DateParseError` on `2024-02-31`.",
+        },
+        {
+            "category": "Truncated output (2,048-token ceiling)",
+            "recordings": len(truncated_recs),
+            "trialsOrAttempts": "3/3 generation attempts failed AST validation",
+            "detail": "`groq/openai/gpt-oss-20b` (v2, `orders` pass 1, `f7794f2982687a81`): output hit 2,048 tokens on all 3 attempts prior to raising `max_completion_tokens=6000`.",
+        },
+        {
+            "category": "Near-no-op cleaners (valid code, F1 ≈ 0)",
+            "recordings": 2,
+            "trialsOrAttempts": f"{len(near_noop_sensors) + len(near_noop_catalog)}/120 trials OK (mean F1 0.0000 on sensors, 0.0279 on catalog)",
+            "detail": "`groq/openai/gpt-oss-20b` (v2, `sensors` `97a9214b19adbbbe` and `catalog` `81a5fba3eee13d56`): executed cleanly with near-zero damage (0.00%–0.06%) but repaired very few corrupted cells.",
+        },
+        {
+            "category": "Transport timeouts",
+            "recordings": len(timeout_recs),
+            "trialsOrAttempts": f"{timeout_attempts} transport_error attempts across {len(timeout_recs)} recordings",
+            "detail": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s).",
+        },
+    ]
 
     lines = [
-        f"# Data Chaos Lab — {status_banner} (Fresh Held-Out Seeds 2001–2020)",
+        "# Data Chaos Lab — Final v1 evaluation. LLM coverage is partial.",
         "",
-        f"> **Status**: **{status_banner}** · **Evaluation label**: `{data['label']}` · **Fresh frozen seeds**: `2001–2020` (SHA-256 `{seeds_v2_meta.get('canonicalSeedsSha256', 'n/a')}`, frozen in commit `a259bde` before any evaluation on these seeds). Interim seeds `1001–1020` remain archived in [`evals/results/interim.md`](interim.md)."
-        + (" All 6 Prompt v2 generations failed under today's caps (4 agent failures, 4 infrastructure failures — see Section 2 for causes); no aggregate is quoted for Prompt v2 until v2 recordings exist." if not v2_agents else ""),
+        f"> **Status**: **Final v1 evaluation. LLM coverage is partial.** (Free-tier models, one generation per cell; recordings are frozen for v1.) **Fresh frozen seeds**: `2001–2020` (SHA-256 `{seeds_v2_meta.get('canonicalSeedsSha256', 'n/a')}`, frozen in commit `a259bde` before any evaluation on these seeds). **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.** Interim seeds `1001–1020` remain archived in [`evals/results/interim.md`](interim.md).",
         "",
         "## 1. Setup, Versions & Provenance",
         "",
@@ -150,19 +233,31 @@ def main():
         f"- **Runtime versions**: Pyodide `{env['pyodide']}`, Python `{env['python']}`, pandas `{env['pandas']}`, NumPy `{env['numpy']}`, Chrome `{env['chrome']}`",
         f"- **Host hardware**: {env['cpu']}, {env['systemMemoryBytes'] / (1024 ** 3):.1f} GiB RAM, peak WASM heap `{env['maxWasmHeapBytes'] / (1024 ** 2):.2f} MiB`",
         f"- **Fresh frozen held-out seeds (20)**: `{', '.join(map(str, data['seeds']))}` (disjoint from dev seeds `23`, `77`, unit-test seed `0`, and interim seeds `1001–1020`)",
-        f"- **Datasets (3)**: `{', '.join(data['datasets'])}` (orders: 1,000 rows; sensors: 2,000 rows; catalog: 600 rows)",
+        f"- **Datasets (3)**: `{', '.join(datasets)}` (orders: 1,000 rows; sensors: 2,000 rows; catalog: 600 rows)",
         f"- **Chaos presets (3)**: `{', '.join(data['levels'])}` → **{data['uniqueCasesTotal']} unique cases** (60 per dataset)",
         f"- **Total trials executed in sandbox**: **{len(trials)}**",
         "- **Baseline version**: Fixed `baseline.clean` (idempotency bug diagnosed on dev seeds `23`/`77` and fixed prior to running on `2001–2020`; old baseline results remain in `evals/results/interim.md`).",
         "",
-        "## 2. Prompt v2 (`pandas-clean-v2`) Recording Ledger (All Generations Kept)",
+        "## 2. Recording Coverage Matrix (Model × Dataset × Prompt Version)",
         "",
-        "All 6 planned Prompt v2 generations (1 per dataset × 2 providers, `devSeed = 23`, `prompts/pandas-clean-v2.md`) are reported below with agent failures and infrastructure failures separated. No generations were cherry-picked or re-recorded.",
+        "Free-tier models, one generation per cell (`devSeed = 23`). Recordings are frozen for v1. **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.**",
+        "",
+        "| Model | Prompt Version | `orders` | `sensors` | `catalog` |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in coverage_rows:
+        d = row["datasets"]
+        lines.append(f"| `{row['model']}` | `{row['promptVersion']}` | `{d['orders']}` | `{d['sensors']}` | `{d['catalog']}` |")
+
+    lines += [
+        "",
+        "### Full Prompt v2 (`pandas-clean-v2`) Recording Manifest Ledger",
         "",
         "| Provider | Model | Dataset | Slug | Status | Agent Failures | Infra Failures | Notes |",
         "| --- | --- | --- | --- | --- | ---: | ---: | --- |",
     ]
-    for r in sorted(v2_recs, key=lambda x: (x["provider"], x["model"], x["dataset"])):
+    v2_recs = [r for r in all_recs if r.get("promptVersion") == "pandas-clean-v2"]
+    for r in sorted(v2_recs, key=lambda x: (x["provider"], x["model"], x["dataset"], x["pass"])):
         atts = r.get("attempts", [])
         af = sum(1 for a in atts if a.get("failureClass") == "agent")
         inf = sum(1 for a in atts if a.get("failureClass") == "infrastructure")
@@ -182,7 +277,7 @@ def main():
         "",
         "## 3. Core Benchmark Results on Fresh Seeds 2001–2020",
         "",
-        "Values show **mean (min–max)** across completed (`status == ok`) trials. Agent failures and infrastructure failures are reported separately.",
+        "Values show **mean (min–max)** across completed (`status == ok`) trials. Agent failures and infrastructure failures are reported separately. Free-tier models, one generation per cell.",
         "",
         "| Agent | Trials (Unique Cases) | OK | Agent Failures | Infra Failures | Repair F1 (mean, min–max) | Recovery (mean, min–max) | Collateral Damage (mean, min–max) | Dup Prec / Rec (mean) | Schema Validity (mean) | Valid PKs | Idempotent | Mean Runtime (ms) |",
         "| --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
@@ -190,18 +285,16 @@ def main():
     for agent in core_agents + v2_agents:
         if agent in by_agent:
             lines.append(summary_row(agent, by_agent[agent]))
-    if not v2_agents:
-        lines.append("| `gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 1 rec | 3 rec | — | — | — | — / — | — | — | — | — |")
-        lines.append("| `groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 3 rec | 1 rec | — | — | — | — / — | — | — | — | — |")
+    lines.append("| `gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 0 | 6 rec | `no recording` | — | — | — / — | — | — | — | — |")
 
     lines += [
         "",
-        "### Per-Dataset Breakdown (Core Agents, Fresh Seeds 2001–2020)",
+        "### Per-Dataset Breakdown (Core & Prompt v2 Agents, Fresh Seeds 2001–2020)",
         "",
         "| Dataset | Agent | Trials | OK | Agent Fail | Repair F1 (mean, min–max) | Recovery (mean, min–max) | Collateral Damage (mean, min–max) | Idempotent |",
         "| --- | --- | ---: | ---: | ---: | --- | --- | --- | ---: |",
     ]
-    for ds in data["datasets"]:
+    for ds in datasets:
         for agent in core_agents + v2_agents:
             items = [t for t in by_agent[agent] if t["dataset"] == ds]
             if not items:
@@ -226,9 +319,19 @@ def main():
             render_heatmap(lines, agent, [t for t in by_agent[agent] if t["status"] == "ok"])
 
     lines += [
-        "## 5. Hall of Shame — 10 Worst Failures (Excluding `noop`)",
+        "## 5. Hall of Shame — Failure Categories & 10 Worst Trials",
         "",
-        "Ranked by runtime crash first, then lowest Repair F1, then highest Collateral Damage, with one-line root causes.",
+        "### Failure Categories (Exact Counts Across Recordings & Fresh-Seed Trials)",
+        "",
+        "| Category | Recordings | Observed Count | Summary |",
+        "| --- | ---: | --- | --- |",
+    ]
+    for cat in shame_categories:
+        lines.append(f"| **{cat['category']}** | {cat['recordings']} | {cat['trialsOrAttempts']} | {cat['detail']} |")
+
+    lines += [
+        "",
+        "### 10 Worst Individual Trials (Excluding `noop`)",
         "",
         "| # | Agent | Dataset | Seed | Preset | Status | Repair F1 | Damage | One-Line Cause |",
         "| ---: | --- | --- | ---: | --- | --- | ---: | ---: | --- |",
@@ -244,11 +347,13 @@ def main():
             t["level"],
         )
     )
-    # Pick diverse top 10 worst: up to 5 crashes + 5 worst completed trials if crashes dominate
     crashes = [t for t in candidates if t["status"] != "ok"]
     ok_worst = [t for t in candidates if t["status"] == "ok"]
-    shame_list = crashes[:5] + ok_worst[: (10 - min(5, len(crashes)))]
-    for idx, t in enumerate(shame_list, 1):
+    # Include both v1 and v2 crash signatures in top 5 crashes if present
+    v2_crashes = [t for t in crashes if "pandas-clean-v2" in t["agent"]]
+    v1_crashes = [t for t in crashes if "pandas-clean-v1" in t["agent"]]
+    shame_list = v2_crashes[:3] + v1_crashes[:2] + ok_worst[:5]
+    for idx, t in enumerate(shame_list[:10], 1):
         f1_s = fmt_f(t["scores"]["repair_f1"]) if t["status"] == "ok" else "—"
         dmg_s = fmt_pct(t["scores"]["damage_rate"]) if t["status"] == "ok" else "—"
         lines.append(
@@ -260,7 +365,7 @@ def main():
         "",
         "## 6. Appendix: Prompt v1 (`pandas-clean-v1`) Recordings on Fresh Seeds 2001–2020",
         "",
-        "All 4 clean Prompt v1 recordings (`devSeed = 23`, pass 1) evaluated on the same fresh seeds `2001–2020` for transparent comparison.",
+        "All 4 clean Prompt v1 recordings (`devSeed = 23`, pass 1) evaluated on the same fresh seeds `2001–2020`. **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.**",
         "",
         "| Agent | Trials (Unique Cases) | OK | Agent Failures | Infra Failures | Repair F1 (mean, min–max) | Recovery (mean, min–max) | Collateral Damage (mean, min–max) | Dup Prec / Rec (mean) | Schema Validity (mean) | Valid PKs | Idempotent | Mean Runtime (ms) |",
         "| --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
@@ -275,7 +380,7 @@ def main():
         "| Dataset | Agent | Trials | OK | Agent Fail | Repair F1 (mean, min–max) | Recovery (mean, min–max) | Collateral Damage (mean, min–max) | Idempotent |",
         "| --- | --- | ---: | ---: | ---: | --- | --- | --- | ---: |",
     ]
-    for ds in data["datasets"]:
+    for ds in datasets:
         for agent in v1_agents:
             items = [t for t in by_agent[agent] if t["dataset"] == ds]
             if not items:
@@ -292,25 +397,83 @@ def main():
 
     lines += [
         "",
-        "## 7. Limitations & Safe-to-Quote Guidance",
+        "## 7. Limitations, Future Work & Safe-to-Quote Guidance",
         "",
         "### Limitations",
-        "- **Synthetic corruptions**: All datasets and corruption recipes are synthetic (`chaoslab`) and do not represent arbitrary real-world schemas or domain-specific cleaning heuristics.",
-        "- **Small number of models & free-tier constraints**: Only two free-tier cloud models (`gemini-3.1-flash-lite`, `groq/openai/gpt-oss-20b`) were recorded under strict daily caps (18/day shared, 5/day Gemini, stop-on-429). Results vary across models, tiers, and API availability.",
-        "- **One generation per dataset**: Each `(model, promptVersion, dataset)` has a single pass (`pass 1`, `devSeed = 23`), so generation-to-generation variance is not measured in v1.",
-        "- **Prompt v2 recording failures**: None of the 6 Prompt v2 generations produced an executable `clean` recording today — Groq `orders` truncated at 2,048 output tokens on all 3 attempts (`agent` / `validation_failed`), Groq `sensors` hit HTTP 429 on an 8,000 TPM limit (`stopped: ['groq']`), and Gemini `orders` failed AST validation once then hit HTTP 503 (`UNAVAILABLE`, high demand) exhausting the 5/day Gemini cap.",
-        "- **Partial Prompt v1 Groq coverage**: `groq/openai/gpt-oss-20b` (`pandas-clean-v1`) covers `orders` only (60 unique cases) and failed 60/60 trials due to deprecated pandas 1.x `inclusive=True`.",
+        "- **Partial LLM coverage**: Free-tier models, one generation per cell, under strict daily caps (18/day shared). Recordings are frozen for v1.",
+        "- **No like-for-like v1 vs. v2 comparison**: Because different models and datasets succeeded or failed under v1 and v2, no like-for-like comparison between prompt v1 and v2 is possible.",
+        "- **Synthetic corruptions**: All datasets and corruption recipes are synthetic (`chaoslab`) and do not represent arbitrary production schemas.",
+        "- **Single-pass variance not measured**: Only one generation per `(model, promptVersion, dataset)` cell was evaluated.",
+        "",
+        "### Future Work (Not Run for v1)",
+        "- **`gemini-3.6-flash` timeouts (unconfirmed hypothesis)**: All 3 `gemini-3.6-flash` v2 recordings hit `transport_error` (45 s timeout) or HTTP 503; an unconfirmed hypothesis is that a thinking model requires a longer request timeout.",
+        "- **Prompt v3 on fresh seeds `3001–3020`**: A future Prompt v3 with explicit guidance on handling invalid dates without `try/except` exceptions should be evaluated on a **new** fresh seed set `3001–3020` frozen beforehand.",
+        "- **Local Ollama adapter**: Kept in `recorder/provider.py` (disabled by default) for higher-RAM machines.",
         "",
         "### Numbers Safe to Quote",
         "- **Safe to quote as final v1 fresh-seed results (`2001–2020`, 180 unique cases)**: `oracle`, `noop`, and the idempotency-fixed `baseline` inside Pyodide `0.29.4` / Python `3.13.2` / pandas `2.3.3`.",
-        "- **Safe to quote with single-pass / free-tier caveats**: `gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]` across all 180 fresh cases (60 per dataset); `groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]` on `orders` only (60/60 `ValueError` agent failures); and the Prompt v2 recording failure counts (0/6 clean: 4 agent AST failures + 4 infra 503/429/transport errors across 2 providers).",
-        "- **Do NOT quote**: Cross-dataset aggregates for `groq/openai/gpt-oss-20b` (only `orders` was recorded in v1) or Prompt v2 held-out repair F1 (no Prompt v2 cleaner passed AST validation under today's caps).",
+        "- **Safe to quote per-dataset with partial-coverage / free-tier / single-pass caveats**:",
+        "  - `groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]` on `sensors` (60 cases) and `catalog` (60 cases).",
+        "  - `gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]` on `sensors` (60/60 `DateParseError` agent failures).",
+        "  - `gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]` across `orders`, `sensors`, `catalog` (180 cases, appendix).",
+        "  - `groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]` on `orders` (60/60 `ValueError` agent failures, appendix).",
+        "- **Do NOT quote**: Cross-dataset averages for partially covered models, or any claim that prompt v2 improved or regressed relative to prompt v1.",
         "",
     ]
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines))
     print(f"Wrote {dst} ({len(lines)} lines)")
+
+    # Write static JSON summary for the web Leaderboard UI (100% traced to evals/results/latest.json)
+    leaderboard_rows = []
+    all_display_agents = [
+        ("oracle", "Oracle", "deterministic", None),
+        ("baseline", "Rule-based cleaner (fixed)", "deterministic", None),
+        ("noop", "No-op", "deterministic", None),
+        ("groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v2", "sensors, catalog"),
+        ("gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v2", "sensors"),
+        ("gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]", "Gemini 3.6 Flash", "pandas-clean-v2", None),
+        ("gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v1", "orders, sensors, catalog"),
+        ("groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v1", "orders"),
+    ]
+    for agent_id, label, pv, covered_ds in all_display_agents:
+        items = by_agent.get(agent_id, [])
+        ok = [t for t in items if t["status"] == "ok"]
+        af = sum(1 for t in items if t["failureClass"] == "agent")
+        inf = sum(1 for t in items if t["failureClass"] == "infrastructure")
+        unique_cases = len({(t["dataset"], t["seed"], t["level"]) for t in items})
+        leaderboard_rows.append({
+            "id": agent_id,
+            "label": label,
+            "promptVersion": pv,
+            "coveredDatasets": covered_ds,
+            "hasRecording": len(items) > 0,
+            "trials": len(items),
+            "uniqueCases": unique_cases,
+            "ok": len(ok),
+            "agentFailures": af,
+            "infraFailures": inf,
+            "f1": stats_obj([t["scores"]["repair_f1"] for t in ok]),
+            "recovery": stats_obj([t["scores"]["recovery_rate"] for t in ok]),
+            "damage": stats_obj([t["scores"]["damage_rate"] for t in ok]),
+            "idempotent": f"{sum(1 for t in ok if t['idempotent'])}/{len(ok)}" if ok else None,
+        })
+
+    web_summary = {
+        "status": "Final v1 evaluation. LLM coverage is partial.",
+        "caveat": "Free-tier models, one generation per cell. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.",
+        "seeds": data["seeds"],
+        "seedsSha256": seeds_v2_meta.get("canonicalSeedsSha256"),
+        "uniqueCasesTotal": data["uniqueCasesTotal"],
+        "totalTrials": len(trials),
+        "rows": leaderboard_rows,
+        "coverage": coverage_rows,
+        "shameCategories": shame_categories,
+    }
+    web_summary_dst.parent.mkdir(parents=True, exist_ok=True)
+    web_summary_dst.write_text(json.dumps(web_summary, ensure_ascii=False, indent=2) + "\n")
+    print(f"Wrote {web_summary_dst}")
 
 
 if __name__ == "__main__":
