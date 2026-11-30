@@ -37,6 +37,45 @@ export type ReplayIndex = { runs: Summary[]; presets: Record<typeof levels[numbe
 export const initial: Config = { dataset: "orders", seed: 77, level: "rough", agent: "baseline" };
 export const percent = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 export const replayKey = (cfg: Config) => [cfg.dataset, cfg.seed, cfg.level, cfg.agent].join("-");
+export const keyOf = (row: number, col: number) => `${row}:${col}`;
+export const renderCell = (value: unknown) =>
+  value == null ? "∅" : typeof value === "number"
+    ? new Intl.NumberFormat("en", { maximumFractionDigits: 4, useGrouping: false }).format(value)
+    : String(value);
+
+export function prepareDiff(run: Pick<Run, "statuses" | "injected" | "duplicates" | "dirty" | "cleaned">) {
+  const status = new Map(run.statuses.map(([row, col, state]) => [keyOf(row, col), state]));
+  const injected = new Set(run.injected.map(([row, col]) => keyOf(row, col)));
+  const duplicates = new Set(run.duplicates);
+  const original = new Map(run.dirty.map((row) => [row[0], row.slice(1)]));
+  const repaired = new Map(run.cleaned.map((row) => [row[0], row.slice(1)]));
+  const ids = [...new Set([...original.keys(), ...repaired.keys()])];
+  const markedRows = new Set([...run.statuses.map(([id]) => id), ...run.injected.map(([id]) => id), ...duplicates]);
+  return { status, injected, duplicates, original, repaired, ids, markedRows };
+}
+
+export function visibleDiffRows(ids: number[], markedRows: Set<number>, markedOnly: boolean) {
+  return markedOnly ? ids.filter((id) => markedRows.has(id)) : ids;
+}
+
+export function cellState(
+  side: 0 | 1,
+  rowId: number,
+  col: number,
+  status: Map<string, Status>,
+  injected: Set<string>,
+  duplicates: Set<number>,
+): Status | "injected" | undefined {
+  const key = keyOf(rowId, col);
+  return side ? status.get(key) : injected.has(key) || duplicates.has(rowId) ? "injected" : undefined;
+}
+
+export function sanitizeWorkerError(error: unknown, fallback = "The cleaner could not complete this run."): string {
+  if (error instanceof Error && error.message && !error.message.includes("Traceback")) {
+    return error.message;
+  }
+  return fallback;
+}
 
 function hasKey<T extends object>(record: T, value: string | null): value is Extract<keyof T, string> {
   return value !== null && Object.hasOwn(record, value);

@@ -1,0 +1,33 @@
+{
+  "measuredAt": "2026-11-29T17:19:15.875Z",
+  "chrome": "149.0.7827.55",
+  "cpu": "Apple A18 Pro",
+  "systemMemoryBytes": 8589934592,
+  "staticLandingAndLeaderboardRuntimeRequests": 0,
+  "throttledProfile": {
+    "cpuRate": 4,
+    "downloadBytesPerSec": 1250000,
+    "latencyMs": 80
+  },
+  "coldThrottled": {
+    "timeToFirstResultMs": 6778,
+    "runtimeServerRequests": 11,
+    "cacheKeys": {
+      "chaoslab-runtime-v1-0.29.4": 19
+    }
+  },
+  "warmThrottled": {
+    "timeToFirstResultMs": 6654,
+    "runtimeServerRequests": 0,
+    "cacheKeys": {
+      "chaoslab-runtime-v1-0.29.4": 19
+    }
+  },
+  "warmUnthrottled": {
+    "timeToFirstResultMs": 4888,
+    "runtimeServerRequests": 0,
+    "cacheKeys": {
+      "chaoslab-runtime-v1-0.29.4": 19
+    }
+  }
+}

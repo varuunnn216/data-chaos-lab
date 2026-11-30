@@ -2,15 +2,14 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, UIEvent } from "react";
 import {
-  agents, datasets, initial, labels, levels, percent, readRoute, replayKey, route, summarize,
+  agents, cellState, datasets, initial, keyOf, labels, levels, percent,
+  prepareDiff, readRoute, renderCell, replayKey, route, summarize, visibleDiffRows,
 } from "./model";
 import type { Agent, Config, Dataset, Kind, Page, ReplayIndex, Run, Status, Summary } from "./model";
 import { useLive } from "./useLive";
 import "./style.css";
 
 const nav: [Page, string][] = [["lab", "Lab"], ["leaderboard", "Leaderboard"], ["break", "Break It"], ["methodology", "Methodology"]];
-const keyOf = (row: number, col: number) => `${row}:${col}`;
-const renderCell = (value: unknown) => value == null ? "∅" : typeof value === "number" ? new Intl.NumberFormat("en", { maximumFractionDigits: 4, useGrouping: false }).format(value) : String(value);
 const names: Record<Status, string> = { fixed: "Fixed", missed: "Missed", damaged: "Damage" };
 const marks: Record<Status, string> = { fixed: "✓", missed: "!", damaged: "×" };
 
@@ -72,7 +71,7 @@ function Home({ index }: { index?: ReplayIndex }) {
         </a>;
       })}</div>
     </section>
-    <div className="notice"><strong>Live execution is optional.</strong> Static replays are available immediately. Run live downloads the self-hosted Python runtime and packages on demand. The engine spike measured <strong>13.00 MiB</strong> of transfer for the self-hosted runtime. You can cancel while it loads.</div>
+    <div className="notice"><strong>Live execution is optional.</strong> Static replays and the leaderboard load immediately with zero Python runtime download. Selecting <em>Run live</em> downloads the self-hosted Pyodide runtime on demand (<strong>13.0 MiB</strong> transfer; ~<strong>19.4 s</strong> cold start on a throttled 10 Mbps / 4× CPU profile; cached by a versioned service worker for repeat visits). You can cancel while it loads.</div>
   </>;
 }
 
@@ -174,18 +173,9 @@ function Diff({ run }: { run: Run }) {
   const [start, setStart] = useState(0);
   const [markedOnly, setMarkedOnly] = useState(false);
   const [filterRevision, setFilterRevision] = useState(0);
-  const prepared = useMemo(() => {
-    const status = new Map(run.statuses.map(([row, col, state]) => [keyOf(row, col), state]));
-    const injected = new Set(run.injected.map(([row, col]) => keyOf(row, col)));
-    const duplicates = new Set(run.duplicates);
-    const original = new Map(run.dirty.map((row) => [row[0], row.slice(1)]));
-    const repaired = new Map(run.cleaned.map((row) => [row[0], row.slice(1)]));
-    const ids = [...new Set([...original.keys(), ...repaired.keys()])];
-    const markedRows = new Set([...run.statuses.map(([id]) => id), ...run.injected.map(([id]) => id), ...duplicates]);
-    return { status, injected, duplicates, original, repaired, ids, markedRows };
-  }, [run]);
+  const prepared = useMemo(() => prepareDiff(run), [run]);
   const { status, injected, duplicates, original, repaired, ids, markedRows } = prepared;
-  const shown = markedOnly ? ids.filter((id) => markedRows.has(id)) : ids;
+  const shown = visibleDiffRows(ids, markedRows, markedOnly);
   const rowHeight = 48;
   const safeStart = Math.min(start, Math.max(0, shown.length - 1));
   const leftPane = useRef<HTMLDivElement>(null);
@@ -220,8 +210,7 @@ function Diff({ run }: { run: Run }) {
                   <span role="rowheader" className="row-key" title={duplicates.has(id) ? "Injected duplicate row" : undefined}>{duplicates.has(id) && "◇ "}{id}</span>
                   {run.columns.map((column, col) => {
                     const row = table.get(id);
-                    const key = keyOf(id, col);
-                    const state = side ? status.get(key) : injected.has(key) || duplicates.has(id) ? "injected" : undefined;
+                    const state = cellState(side as 0 | 1, id, col, status, injected, duplicates);
                     const text = row ? renderCell(row[col]) : "Removed";
                     const tag = state === "injected" ? "◇ Injected" : state ? `${marks[state]} ${names[state]}` : "";
                     return <span role="cell" key={column} className={state ? `cell-${state}` : ""}
@@ -440,6 +429,32 @@ function Methodology() {
         <p>At higher corruption rates, recovery has more opportunities and the pool of originally correct cells shrinks. Floats are compared with tolerance. Dates and explicit units use canonical forms.</p></section>
       <section className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based agent normalizes and imputes without using the ledger. Static scores and cleaner timings come from bundled development runs. Live timings come from this browser.</p>
         <p>Synthetic defects and fixed conversion rules simplify real data. Hidden units can be ambiguous. Published held-out evaluations and recorded model agents are reserved for the evaluation gate.</p></section>
+      <section className="panel"><h2>Evaluation integrity &amp; frozen seeds</h2>
+        <p>Development and prompt tuning used only dev seeds <code>23</code> and <code>77</code> (never held-out seeds or the answer key). An interim held-out run on seeds <code>1001–1020</code> revealed two issues: deprecated pandas 1.x syntax and destructive nulling in Prompt v1 cleaners, and a non-idempotency bug in the rule-based baseline (88/180 idempotent because deduplication ran before numeric imputation).</p>
+        <p>Because seeds <code>1001–1020</code> had been inspected, they were archived as <em>interim, already seen</em>. A fresh set of 20 held-out seeds (<code>2001–2020</code>, SHA-256 <code>188c823a…42c7910</code>) was frozen and committed before evaluating the fixed baseline and Prompt v2.</p></section>
+      <section className="panel"><h2>Prompt v2 (<code>pandas-clean-v2</code>)</h2>
+        <p>Authored after observing Prompt v1 failures on dev seeds <code>23</code> and <code>77</code>. It specifies the exact Python 3.13.2 / pandas 2.3.3 / NumPy 2.2.5 runtime, AST sandbox rules, a generic pandas 2.x cheat sheet, the data dictionary (types, ranges, enums, canonical formats, keys, unit columns), and an 18-row corrupted dev sample — with no benchmark-specific corruption hints, no ledger, and no truth.</p>
+        <details><summary>View exact <code>prompts/pandas-clean-v2.md</code> template</summary><pre><code>{`Write one plain Python function \`def clean(df):\` that returns a cleaned pandas DataFrame.
+
+ENVIRONMENT & AST SANDBOX CONSTRAINTS:
+- Runtime: Python 3.13.2, pandas 2.3.3, NumPy 2.2.5.
+- Allowed imports ONLY: pandas, numpy, re, math, datetime, string, collections, unicodedata.
+- No I/O, no network, no printing, no dunder attributes, no nested \`def\`, no \`try/except\`, no type annotations or default arguments on \`clean(df)\`.
+- Module scope may contain ONLY imports and \`def clean(df):\`. Return plain Python source alone (no prose).
+
+PANDAS 2.3 COMPATIBILITY CHEAT SHEET:
+- Use \`Series.between(low, high, inclusive="both")\` — NEVER \`inclusive=True\` or \`inclusive=False\`.
+- Never use \`DataFrame.append\` (removed in pandas 2.x).
+- Use \`groupby(...).transform(...)\` cleanly without deprecated arguments.
+- Preserve valid original offsets when parsing mixed-offset timestamps, and avoid \`errors="coerce"\` where it would erase valid values.
+
+CLEANING RULES:
+- Work on \`df = df.copy()\`. Preserve the input index, row order, and row count except for exact or clearly duplicate rows (keep the first occurrence); do NOT delete original rows unless clearly duplicate.
+- Fix whitespace, encoding, and case problems in text and categorical fields.
+- Check that values fit their column's valid domain, range, pattern, and canonical format (ISO \`YYYY-MM-DD\` for dates, ISO-8601 with offset preserved for timestamps).
+- Use the data dictionary's unit columns where present.
+- Do NOT replace unparseable or out-of-range values with NaN/None unless no repair is possible (nulls are not schema-valid).
+- Make \`clean(df)\` strictly idempotent: \`clean(clean(df)).equals(clean(df))\`.`}</code></pre></details></section>
       <section className="panel"><h2>Runtime and sources</h2><p>Pyodide 0.29.4 runs Python 3.13.2 with pandas 2.3.3 and NumPy 2.2.5. The frontend uses Vite 8.4.0 and React 19.2.0. The same Python benchmark powers shipped examples and live runs.</p>
         <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a></p></section>
     </div>
@@ -450,6 +465,30 @@ function App() {
   const [current, setCurrent] = useState(() => readRoute(location.hash));
   const [index, setIndex] = useState<ReplayIndex>();
   const [indexError, setIndexError] = useState(false);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    navigator.serviceWorker.register("/sw.js").then((reg) => {
+      if (reg.waiting) setWaitingWorker(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener("statechange", () => {
+          if (next.state === "installed" && navigator.serviceWorker.controller) {
+            setWaitingWorker(next);
+          }
+        });
+      });
+    }).catch(() => {});
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+  }, []);
   useEffect(() => {
     function change() {
       const next = readRoute(location.hash);
@@ -470,6 +509,14 @@ function App() {
   return <>
     <a href="#main" className="skip" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
     <Header page={page} />
+    {waitingWorker && (
+      <div className="notice" role="status" aria-live="polite">
+        <strong>Update available.</strong> A newer cached version of Data Chaos Lab is ready.{" "}
+        <button className="button secondary" onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}>
+          Reload to update
+        </button>
+      </div>
+    )}
     <main id="main" tabIndex={-1}>
       {page === "home" && <Home index={index} />}
       {page === "methodology" && <Methodology />}
