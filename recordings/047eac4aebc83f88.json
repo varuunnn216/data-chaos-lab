@@ -1,0 +1,24 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v1",
+  "status": "clean",
+  "attempts": [
+    {
+      "inputTokens": 1227,
+      "outputTokens": 520,
+      "latencyMs": 2349.6807500196155,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 1244,
+      "outputTokens": 605,
+      "latencyMs": 3100.550834002206
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\nimport unicodedata\n\ndef clean(df):\n    df = df.copy()\n    \n    # 1. Standardize category strings\n    if 'category' in df.columns:\n        df['category'] = df['category'].astype(str).str.lower().str.strip()\n        allowed_categories = ['tools', 'decor', 'storage']\n        df.loc[~df['category'].isin(allowed_categories), 'category'] = np.nan\n        \n    # 2. Validate SKU pattern\n    if 'sku' in df.columns:\n        pattern = r\"SKU-[A-Z]+-[0-9]{5}\"\n        mask = df['sku'].astype(str).str.fullmatch(pattern, na=False)\n        df.loc[~mask, 'sku'] = np.nan\n        \n    # 3. Handle numeric constraints\n    num_cols = ['weight', 'length_cm', 'width_cm', 'height_cm']\n    for col in num_cols:\n        if col in df.columns:\n            df[col] = pd.to_numeric(df[col], errors='coerce')\n            if col == 'weight':\n                df.loc[(df[col] < 0.01) | (df[col] > 100), col] = np.nan\n            else:\n                df.loc[(df[col] < 0.1) | (df[col] > 250), col] = np.nan\n                \n    # 4. Standardize weight units\n    if 'weight_unit' in df.columns:\n        df['weight_unit'] = df['weight_unit'].astype(str).str.lower().str.strip()\n        df.loc[~df['weight_unit'].isin(['kg', 'lb']), 'weight_unit'] = np.nan\n        \n    # 5. Clean date formats\n    if 'release_date' in df.columns:\n        df['release_date'] = pd.to_datetime(df['release_date'], errors='coerce')\n        \n    # 6. String normalization for text columns\n    text_cols = ['product', 'description']\n    for col in text_cols:\n        if col in df.columns:\n            df[col] = df[col].astype(str).apply(\n                lambda x: unicodedata.normalize('NFKC', x) if isinstance(x, str) else x\n            ).replace('nan', np.nan)\n            \n    # 7. Remove duplicate rows\n    df = df.drop_duplicates()\n    \n    return df"
+}

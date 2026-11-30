@@ -1,0 +1,24 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "clean",
+  "attempts": [
+    {
+      "inputTokens": 2426,
+      "outputTokens": 738,
+      "latencyMs": 1477.9323329858016,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2442,
+      "outputTokens": 437,
+      "latencyMs": 1053.423708974151
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\nimport string\nimport unicodedata\n\ndef clean(df):\n    df = df.copy()\n    # Remove duplicate rows keeping first\n    df = df.drop_duplicates()\n    # Strip whitespace from string columns\n    for col in df.select_dtypes(include=['object']):\n        df[col] = df[col].astype(str).str.strip()\n        # Normalize unicode\n        df[col] = df[col].apply(lambda x: unicodedata.normalize('NFKC', x))\n    # Correct SKU pattern\n    pattern = r'^SKU-[A-Z]+-\\d{5}$'\n    mask = ~df['sku'].str.match(pattern, na=False)\n    df.loc[mask, 'sku'] = np.nan\n    # Category canonical\n    allowed = {'tools', 'decor', 'storage'}\n    df['category'] = df['category'].where(df['category'].isin(allowed), np.nan)\n    # Weight unit normalisation\n    df['weight_unit'] = df['weight_unit'].replace({'kg': 'kg', 'lb': 'lb'})\n    df.loc[~df['weight_unit'].isin(['kg', 'lb']), 'weight_unit'] = np.nan\n    # Convert weight to float\n    df['weight'] = pd.to_numeric(df['weight'], errors='coerce')\n    df.loc[(df['weight'] < 0.01) | (df['weight'] > 100), 'weight'] = np.nan\n    # Length, width, height\n    for col in ['length_cm', 'width_cm', 'height_cm']:\n        df[col] = pd.to_numeric(df[col], errors='coerce')\n        df.loc[(df[col] < 0.1) | (df[col] > 250), col] = np.nan\n    # Release date\n    df['release_date'] = pd.to_datetime(df['release_date'], errors='coerce', format='%Y-%m-%d')\n    return df"
+}

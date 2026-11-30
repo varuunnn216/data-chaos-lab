@@ -1,0 +1,28 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.6-flash",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "infra_failed",
+  "attempts": [
+    {
+      "failureClass": "infrastructure",
+      "reason": "transport_error",
+      "retryAfterSeconds": 0
+    },
+    {
+      "failureClass": "infrastructure",
+      "reason": "provider_unavailable",
+      "retryAfterSeconds": 0,
+      "httpStatus": 503,
+      "providerErrorType": "UNAVAILABLE",
+      "providerErrorCode": 503,
+      "providerErrorMessage": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+      "responseSnippet": "{ \"error\": { \"code\": 503, \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\", \"status\": \"UNAVAILABLE\" } }"
+    }
+  ],
+  "code": null,
+  "repairRound": 0
+}

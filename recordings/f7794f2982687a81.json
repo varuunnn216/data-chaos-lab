@@ -1,0 +1,33 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "orders",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "failed",
+  "attempts": [
+    {
+      "inputTokens": 2200,
+      "outputTokens": 2048,
+      "latencyMs": 2824.2067499959376,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2216,
+      "outputTokens": 2048,
+      "latencyMs": 2626.66325000464,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2216,
+      "outputTokens": 2048,
+      "latencyMs": 2585.498708009254,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    }
+  ],
+  "code": null
+}

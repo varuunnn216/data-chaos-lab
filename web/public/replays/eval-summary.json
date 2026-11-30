@@ -1,0 +1,304 @@
+{
+  "status": "Final v1 evaluation. LLM coverage is partial.",
+  "caveat": "Free-tier models, one generation per cell. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.",
+  "seeds": [
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020
+  ],
+  "seedsSha256": "188c823aa91a18cdd89d98232b2a6784fc9dff99aa6b9249d3a7e894a42c7910",
+  "uniqueCasesTotal": 180,
+  "totalTrials": 960,
+  "rows": [
+    {
+      "id": "oracle",
+      "label": "Oracle",
+      "promptVersion": "deterministic",
+      "coveredDatasets": null,
+      "hasRecording": true,
+      "trials": 180,
+      "uniqueCases": 180,
+      "ok": 180,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 1.0,
+        "min": 1,
+        "max": 1
+      },
+      "recovery": {
+        "mean": 1.0,
+        "min": 1,
+        "max": 1
+      },
+      "damage": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "idempotent": "180/180"
+    },
+    {
+      "id": "baseline",
+      "label": "Rule-based cleaner (fixed)",
+      "promptVersion": "deterministic",
+      "coveredDatasets": null,
+      "hasRecording": true,
+      "trials": 180,
+      "uniqueCases": 180,
+      "ok": 180,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 0.3464208406981926,
+        "min": 0.27976190476190477,
+        "max": 0.4339622641509434
+      },
+      "recovery": {
+        "mean": 0.2840200946569372,
+        "min": 0.22695035460992907,
+        "max": 0.3484848484848485
+      },
+      "damage": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "idempotent": "180/180"
+    },
+    {
+      "id": "noop",
+      "label": "No-op",
+      "promptVersion": "deterministic",
+      "coveredDatasets": null,
+      "hasRecording": true,
+      "trials": 180,
+      "uniqueCases": 180,
+      "ok": 180,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "damage": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "idempotent": "180/180"
+    },
+    {
+      "id": "groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]",
+      "label": "Groq gpt-oss-20b",
+      "promptVersion": "pandas-clean-v2",
+      "coveredDatasets": "sensors, catalog",
+      "hasRecording": true,
+      "trials": 120,
+      "uniqueCases": 120,
+      "ok": 120,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 0.013953588822477676,
+        "min": 0,
+        "max": 0.055209260908281384
+      },
+      "recovery": {
+        "mean": 0.020798234313140682,
+        "min": 0,
+        "max": 0.0989010989010989
+      },
+      "damage": {
+        "mean": 0.00031790615450084356,
+        "min": 0,
+        "max": 0.002255484929259791
+      },
+      "idempotent": "104/120"
+    },
+    {
+      "id": "gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]",
+      "label": "Gemini 3.1 Flash Lite",
+      "promptVersion": "pandas-clean-v2",
+      "coveredDatasets": "sensors",
+      "hasRecording": true,
+      "trials": 60,
+      "uniqueCases": 60,
+      "ok": 0,
+      "agentFailures": 60,
+      "infraFailures": 0,
+      "f1": null,
+      "recovery": null,
+      "damage": null,
+      "idempotent": null
+    },
+    {
+      "id": "gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]",
+      "label": "Gemini 3.6 Flash",
+      "promptVersion": "pandas-clean-v2",
+      "coveredDatasets": null,
+      "hasRecording": false,
+      "trials": 0,
+      "uniqueCases": 0,
+      "ok": 0,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": null,
+      "recovery": null,
+      "damage": null,
+      "idempotent": null
+    },
+    {
+      "id": "gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]",
+      "label": "Gemini 3.1 Flash Lite",
+      "promptVersion": "pandas-clean-v1",
+      "coveredDatasets": "orders, sensors, catalog",
+      "hasRecording": true,
+      "trials": 180,
+      "uniqueCases": 180,
+      "ok": 180,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 0.0895427259623614,
+        "min": 0,
+        "max": 0.35045317220543803
+      },
+      "recovery": {
+        "mean": 0.07884931962428816,
+        "min": 0,
+        "max": 0.28292682926829266
+      },
+      "damage": {
+        "mean": 0.007492176222873607,
+        "min": 0,
+        "max": 0.12873862158647595
+      },
+      "idempotent": "120/180"
+    },
+    {
+      "id": "groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]",
+      "label": "Groq gpt-oss-20b",
+      "promptVersion": "pandas-clean-v1",
+      "coveredDatasets": "orders",
+      "hasRecording": true,
+      "trials": 60,
+      "uniqueCases": 60,
+      "ok": 0,
+      "agentFailures": 60,
+      "infraFailures": 0,
+      "f1": null,
+      "recovery": null,
+      "damage": null,
+      "idempotent": null
+    }
+  ],
+  "coverage": [
+    {
+      "model": "gemini/gemini-3.1-flash-lite",
+      "promptVersion": "pandas-clean-v1",
+      "datasets": {
+        "orders": "clean",
+        "sensors": "clean",
+        "catalog": "clean"
+      }
+    },
+    {
+      "model": "groq/openai/gpt-oss-20b",
+      "promptVersion": "pandas-clean-v1",
+      "datasets": {
+        "orders": "clean",
+        "sensors": "no recording",
+        "catalog": "no recording"
+      }
+    },
+    {
+      "model": "gemini/gemini-3.1-flash-lite",
+      "promptVersion": "pandas-clean-v2",
+      "datasets": {
+        "orders": "failed",
+        "sensors": "clean",
+        "catalog": "paused_budget"
+      }
+    },
+    {
+      "model": "gemini/gemini-3.6-flash",
+      "promptVersion": "pandas-clean-v2",
+      "datasets": {
+        "orders": "infra_failed",
+        "sensors": "infra_failed",
+        "catalog": "infra_failed"
+      }
+    },
+    {
+      "model": "groq/openai/gpt-oss-20b",
+      "promptVersion": "pandas-clean-v2",
+      "datasets": {
+        "orders": "paused_budget / failed",
+        "sensors": "clean",
+        "catalog": "clean"
+      }
+    }
+  ],
+  "shameCategories": [
+    {
+      "category": "Deprecated pandas API crash",
+      "recordings": 1,
+      "trialsOrAttempts": "60/60 held-out trials failed",
+      "detail": "`groq/openai/gpt-oss-20b` (v1, `orders`, `47d2a1b18fea1727`): `Series.between(..., inclusive=True)` raises `ValueError` in pandas 2.3.3."
+    },
+    {
+      "category": "Timestamp coercion (mixed offsets)",
+      "recordings": 1,
+      "trialsOrAttempts": "60/60 trials (0/60 idempotent, mean F1 0.0064)",
+      "detail": "`gemini/gemini-3.1-flash-lite` (v1, `sensors`, `25fba6e3de0eefee`): `pd.to_datetime(..., errors='coerce')` altered mixed-offset timestamps and nullified invalid cells."
+    },
+    {
+      "category": "Invalid-date crash (`2024-02-31`, `try/except` forbidden)",
+      "recordings": 1,
+      "trialsOrAttempts": "60/60 held-out trials failed",
+      "detail": "`gemini/gemini-3.1-flash-lite` (v2, `sensors`, `9aba37415b2dd842`): omitted `errors='coerce'` while `try/except` is disallowed by the AST validator, raising `DateParseError` on `2024-02-31`."
+    },
+    {
+      "category": "Truncated output (2,048-token ceiling)",
+      "recordings": 1,
+      "trialsOrAttempts": "3/3 generation attempts failed AST validation",
+      "detail": "`groq/openai/gpt-oss-20b` (v2, `orders` pass 1, `f7794f2982687a81`): output hit 2,048 tokens on all 3 attempts prior to raising `max_completion_tokens=6000`."
+    },
+    {
+      "category": "Near-no-op cleaners (valid code, F1 ≈ 0)",
+      "recordings": 2,
+      "trialsOrAttempts": "120/120 trials OK (mean F1 0.0000 on sensors, 0.0279 on catalog)",
+      "detail": "`groq/openai/gpt-oss-20b` (v2, `sensors` `97a9214b19adbbbe` and `catalog` `81a5fba3eee13d56`): executed cleanly with near-zero damage (0.00%–0.06%) but repaired very few corrupted cells."
+    },
+    {
+      "category": "Transport timeouts",
+      "recordings": 5,
+      "trialsOrAttempts": "7 transport_error attempts across 5 recordings",
+      "detail": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s)."
+    }
+  ]
+}

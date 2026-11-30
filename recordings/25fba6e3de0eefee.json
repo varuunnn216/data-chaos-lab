@@ -1,0 +1,17 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "sensors",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v1",
+  "status": "clean",
+  "attempts": [
+    {
+      "inputTokens": 999,
+      "outputTokens": 475,
+      "latencyMs": 2374.3983329914045
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\n\ndef clean(df):\n    df = df.copy()\n    \n    # 1. Drop complete duplicates\n    df = df.drop_duplicates()\n    \n    # 2. Validate device_id pattern\n    pattern = r\"D[0-9]{3}\"\n    df.loc[~df['device_id'].astype(str).str.match(pattern, na=False), 'device_id'] = np.nan\n    \n    # 3. Handle temperature and humidity constraints\n    # Temperature range: -90 to 200\n    df.loc[(df['temperature'] < -90) | (df['temperature'] > 200), 'temperature'] = np.nan\n    # Humidity range: 0 to 100\n    df.loc[(df['humidity'] < 0) | (df['humidity'] > 100), 'humidity'] = np.nan\n    # Battery range: 0 to 100\n    df.loc[(df['battery'] < 0) | (df['battery'] > 100), 'battery'] = np.nan\n    \n    # 4. Standardize/Validate categorical columns\n    valid_units = ['C', 'F']\n    df.loc[~df['temperature_unit'].isin(valid_units), 'temperature_unit'] = np.nan\n    \n    valid_status = ['online', 'degraded', 'offline']\n    df.loc[~df['status'].isin(valid_status), 'status'] = np.nan\n    \n    # 5. Validate firmware pattern\n    firmware_pattern = r\"[0-9]+\\.[0-9]+\\.[0-9]+\"\n    df.loc[~df['firmware'].astype(str).str.match(firmware_pattern, na=False), 'firmware'] = np.nan\n    \n    # 6. Ensure timestamp is datetime objects\n    df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')\n    \n    return df"
+}

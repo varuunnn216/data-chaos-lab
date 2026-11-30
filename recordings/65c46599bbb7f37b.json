@@ -1,0 +1,18 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "catalog",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "paused_budget",
+  "attempts": [
+    {
+      "failureClass": "infrastructure",
+      "reason": "transport_error",
+      "retryAfterSeconds": 0
+    }
+  ],
+  "code": null,
+  "repairRound": 0
+}

@@ -1,0 +1,34 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "sensors",
+  "devSeed": 23,
+  "pass": 1,
+  "promptVersion": "pandas-clean-v2",
+  "status": "clean",
+  "attempts": [
+    {
+      "failureClass": "infrastructure",
+      "reason": "rate_limit",
+      "retryAfterSeconds": 22,
+      "httpStatus": 429,
+      "providerErrorType": "tokens",
+      "providerErrorCode": "rate_limit_exceeded",
+      "providerErrorMessage": "Rate limit reached for model `openai/gpt-oss-20b` in organization `[REDACTED]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6704, Requested 4154. Please try again in 21.435s. Need more tokens? Upgrade to Dev Tier today at https:[REDACTED]",
+      "responseSnippet": "{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `[REDACTED]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6704, Requested 4154. Please try again in 21.435s. Need more tokens? Upgrade to Dev Tier today at https:[REDACTED]\",\"type\":\"tokens"
+    },
+    {
+      "inputTokens": 2106,
+      "outputTokens": 780,
+      "latencyMs": 1498.3088750159368,
+      "failureClass": "agent",
+      "reason": "validation_failed"
+    },
+    {
+      "inputTokens": 2122,
+      "outputTokens": 65,
+      "latencyMs": 668.3525419794023
+    }
+  ],
+  "code": "import pandas as pd\nimport numpy as np\nimport re\nimport math\nimport datetime\nimport string\nimport collections\nimport unicodedata\n\ndef clean(df):\n    df = df.copy()\n    return df"
+}

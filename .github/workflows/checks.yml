@@ -46,7 +46,11 @@ jobs:
           python -m pip install pip-audit==2.9.0
           pip-audit --require-hashes --disable-pip -r requirements-dev.lock
           npm audit --prefix web
-      - name: Scan tracked history for secrets
+      - name: Scan tracked history and recordings for secrets
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.24.3
-          "$(go env GOPATH)/bin/gitleaks" git --redact --exit-code 1 .
+          gitleaks="$(go env GOPATH)/bin/gitleaks"
+          "$gitleaks" git --config .gitleaks.toml --redact --exit-code 1 .
+          if [ -d recordings ]; then
+            "$gitleaks" dir --config .gitleaks.toml --redact --exit-code 1 recordings
+          fi

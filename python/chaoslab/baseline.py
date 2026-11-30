@@ -43,6 +43,16 @@ def category(value, choices):
     return by_case[close[0]] if close else None
 
 
+def _dedup_by_signature(out, schema):
+    signature = out.copy()
+    for column, field in schema.fields.items():
+        if field.kind == "text":
+            signature[column] = signature[column].map(
+                lambda value: re.sub(r"~$", "", value).casefold() if isinstance(value, str) else value
+            )
+    return out.loc[~signature.duplicated()].copy()
+
+
 def clean(df, name):
     schema = SCHEMAS[name]
     out = df.copy().drop_duplicates()
@@ -54,13 +64,7 @@ def clean(df, name):
         if field.kind in {"date", "timestamp"}:
             out[column] = out[column].map(lambda value: timestamp(value, field.kind))
     # Match structurally equivalent copies before imputing any data.
-    signature = out.copy()
-    for column, field in schema.fields.items():
-        if field.kind == "text":
-            signature[column] = signature[column].map(
-                lambda value: re.sub(r"~$", "", value).casefold() if isinstance(value, str) else value
-            )
-    out = out.loc[~signature.duplicated()].copy()
+    out = _dedup_by_signature(out, schema)
 
     for column, (marker, *units) in schema.units.items():
         numeric = pd.to_numeric(out[column], errors="coerce")
@@ -88,4 +92,5 @@ def clean(df, name):
              for before, after in zip(out[column], clipped)],
             index=out.index, dtype=object,
         )
-    return out
+    # Re-deduplicate after unit inference and numeric repair so clean(clean(df)) == clean(df).
+    return _dedup_by_signature(out, schema)

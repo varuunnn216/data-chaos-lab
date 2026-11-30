@@ -2,15 +2,14 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, UIEvent } from "react";
 import {
-  agents, datasets, initial, labels, levels, percent, readRoute, replayKey, route, summarize,
+  agents, cellState, datasets, evalRowState, initial, labels, levels, percent,
+  prepareDiff, readRoute, renderCell, replayKey, route, summarize, visibleDiffRows,
 } from "./model";
-import type { Agent, Config, Dataset, Kind, Page, ReplayIndex, Run, Status, Summary } from "./model";
+import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run, Status, Summary } from "./model";
 import { useLive } from "./useLive";
 import "./style.css";
 
 const nav: [Page, string][] = [["lab", "Lab"], ["leaderboard", "Leaderboard"], ["break", "Break It"], ["methodology", "Methodology"]];
-const keyOf = (row: number, col: number) => `${row}:${col}`;
-const renderCell = (value: unknown) => value == null ? "∅" : typeof value === "number" ? new Intl.NumberFormat("en", { maximumFractionDigits: 4, useGrouping: false }).format(value) : String(value);
 const names: Record<Status, string> = { fixed: "Fixed", missed: "Missed", damaged: "Damage" };
 const marks: Record<Status, string> = { fixed: "✓", missed: "!", damaged: "×" };
 
@@ -72,7 +71,7 @@ function Home({ index }: { index?: ReplayIndex }) {
         </a>;
       })}</div>
     </section>
-    <div className="notice"><strong>Live execution is optional.</strong> Static replays are available immediately. Run live downloads the self-hosted Python runtime and packages on demand. The engine spike measured <strong>13.00 MiB</strong> of transfer for the self-hosted runtime. You can cancel while it loads.</div>
+    <div className="notice"><strong>Live execution is optional.</strong> Static replays and the leaderboard load immediately with zero Python runtime download. Selecting <em>Run live</em> downloads the self-hosted Pyodide runtime on demand (<strong>13.0 MiB</strong> transfer; ~<strong>19.4 s</strong> cold start on a throttled 10 Mbps / 4× CPU profile; cached by a versioned service worker for repeat visits). You can cancel while it loads.</div>
   </>;
 }
 
@@ -174,18 +173,9 @@ function Diff({ run }: { run: Run }) {
   const [start, setStart] = useState(0);
   const [markedOnly, setMarkedOnly] = useState(false);
   const [filterRevision, setFilterRevision] = useState(0);
-  const prepared = useMemo(() => {
-    const status = new Map(run.statuses.map(([row, col, state]) => [keyOf(row, col), state]));
-    const injected = new Set(run.injected.map(([row, col]) => keyOf(row, col)));
-    const duplicates = new Set(run.duplicates);
-    const original = new Map(run.dirty.map((row) => [row[0], row.slice(1)]));
-    const repaired = new Map(run.cleaned.map((row) => [row[0], row.slice(1)]));
-    const ids = [...new Set([...original.keys(), ...repaired.keys()])];
-    const markedRows = new Set([...run.statuses.map(([id]) => id), ...run.injected.map(([id]) => id), ...duplicates]);
-    return { status, injected, duplicates, original, repaired, ids, markedRows };
-  }, [run]);
+  const prepared = useMemo(() => prepareDiff(run), [run]);
   const { status, injected, duplicates, original, repaired, ids, markedRows } = prepared;
-  const shown = markedOnly ? ids.filter((id) => markedRows.has(id)) : ids;
+  const shown = visibleDiffRows(ids, markedRows, markedOnly);
   const rowHeight = 48;
   const safeStart = Math.min(start, Math.max(0, shown.length - 1));
   const leftPane = useRef<HTMLDivElement>(null);
@@ -220,8 +210,7 @@ function Diff({ run }: { run: Run }) {
                   <span role="rowheader" className="row-key" title={duplicates.has(id) ? "Injected duplicate row" : undefined}>{duplicates.has(id) && "◇ "}{id}</span>
                   {run.columns.map((column, col) => {
                     const row = table.get(id);
-                    const key = keyOf(id, col);
-                    const state = side ? status.get(key) : injected.has(key) || duplicates.has(id) ? "injected" : undefined;
+                    const state = cellState(side as 0 | 1, id, col, status, injected, duplicates);
                     const text = row ? renderCell(row[col]) : "Removed";
                     const tag = state === "injected" ? "◇ Injected" : state ? `${marks[state]} ${names[state]}` : "";
                     return <span role="cell" key={column} className={state ? `cell-${state}` : ""}
@@ -301,14 +290,42 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
   </>;
 }
 
-function Leaderboard({ index }: { index: ReplayIndex }) {
+function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSummary?: EvalSummary }) {
   const groups = summarize(index.runs);
   const fmt = (stat: { mean: number; min: number; max: number } | null) =>
     stat ? <>{percent(stat.mean)}<small>{percent(stat.min)}–{percent(stat.max)}</small></> : "—";
   const worst = [...index.runs].sort((a, b) => a.scores.repair_f1 - b.scores.repair_f1).slice(0, 3);
   const damage = [...index.runs].sort((a, b) => b.scores.damaged_cells - a.scores.damaged_cells).slice(0, 3);
   return <>
-    <Heading title="Leaderboard">Compare the shipped development replays. Held-out evaluations belong to the recording and evaluation gate.</Heading>
+    <Heading title="Leaderboard">Final v1 evaluation. LLM coverage is partial. Free-tier models, one generation per cell.</Heading>
+    {evalSummary && <>
+      <p className="notice"><strong>{evalSummary.status}</strong> {evalSummary.caveat} Fresh frozen seeds <code>2001–2020</code> ({evalSummary.uniqueCasesTotal} unique cases, {evalSummary.totalTrials} sandbox trials).</p>
+      <section className="panel result-table"><h2>Held-out evaluation (seeds 2001–2020)</h2><div className="overflow" tabIndex={0} aria-label="Held-out evaluation table">
+        <table><thead><tr><th>Agent</th><th>Prompt</th><th>Trials (Unique)</th><th>OK / Fail</th><th>Cell F1</th><th>Recovery</th><th>Damage</th><th>Idempotent</th></tr></thead>
+          <tbody>{evalSummary.rows.map((row) => {
+            const state = evalRowState(row);
+            return <tr key={row.id}><th scope="row">{row.label}{row.coveredDatasets && <small>{row.coveredDatasets}</small>}</th>
+              <td><code>{row.promptVersion}</code></td>
+              <td>{row.trials} ({row.uniqueCases})</td>
+              <td>{state === "no recording" ? <span className="tag">no recording</span> : `${row.ok} / ${row.agentFailures}`}</td>
+              <td>{state === "no recording" ? <span className="tag">no recording</span> : fmt(row.f1)}</td>
+              <td>{fmt(row.recovery)}</td>
+              <td>{fmt(row.damage)}</td>
+              <td>{row.idempotent ?? "—"}</td>
+            </tr>;
+          })}</tbody></table>
+      </div></section>
+      <section className="panel result-table"><h2>Recording coverage (model × dataset × prompt)</h2><div className="overflow" tabIndex={0} aria-label="Recording coverage table">
+        <table><thead><tr><th>Model</th><th>Prompt</th><th>Orders</th><th>Sensors</th><th>Catalog</th></tr></thead>
+          <tbody>{evalSummary.coverage.map((row) => <tr key={`${row.model}-${row.promptVersion}`}>
+            <th scope="row"><code>{row.model}</code></th>
+            <td><code>{row.promptVersion}</code></td>
+            <td><code>{row.datasets.orders}</code></td>
+            <td><code>{row.datasets.sensors}</code></td>
+            <td><code>{row.datasets.catalog}</code></td>
+          </tr>)}</tbody></table>
+      </div></section>
+    </>}
     <section className="panel result-table"><h2>Agent scores</h2><div className="overflow" tabIndex={0} aria-label="Agent scores table">
       <table><thead><tr><th>Agent</th><th>Runs</th><th>Cell F1</th><th>Recovery</th><th>Damage</th><th>Net score</th></tr></thead>
         <tbody>{groups.map((group) => <tr key={group.agent}><th scope="row">{agents[group.agent]}</th><td>{group.group.length}</td>
@@ -440,6 +457,33 @@ function Methodology() {
         <p>At higher corruption rates, recovery has more opportunities and the pool of originally correct cells shrinks. Floats are compared with tolerance. Dates and explicit units use canonical forms.</p></section>
       <section className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based agent normalizes and imputes without using the ledger. Static scores and cleaner timings come from bundled development runs. Live timings come from this browser.</p>
         <p>Synthetic defects and fixed conversion rules simplify real data. Hidden units can be ambiguous. Published held-out evaluations and recorded model agents are reserved for the evaluation gate.</p></section>
+      <section className="panel"><h2>Evaluation integrity &amp; frozen seeds</h2>
+        <p><strong>Final v1 evaluation. LLM coverage is partial.</strong> Recordings use free-tier models, one generation per cell, and are frozen for v1. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.</p>
+        <p>Development and prompt tuning used only dev seeds <code>23</code> and <code>77</code> (never held-out seeds or the answer key). An interim held-out run on seeds <code>1001–1020</code> revealed deprecated pandas 1.x syntax, destructive nulling, and a non-idempotency bug in the rule-based baseline (88/180 idempotent because deduplication ran before numeric imputation).</p>
+        <p>Seeds <code>1001–1020</code> were archived as <em>interim, already seen</em>, and a fresh set of 20 held-out seeds (<code>2001–2020</code>, SHA-256 <code>188c823a…42c7910</code>) was frozen in commit <code>a259bde</code> before evaluating the fixed baseline and Prompt v2. Future work (not run for v1): investigating whether <code>gemini-3.6-flash</code> timeouts reflect a thinking model needing a longer timeout (unconfirmed hypothesis), and evaluating a future Prompt v3 (handling invalid dates without <code>try/except</code>) on new fresh seeds <code>3001–3020</code> frozen beforehand.</p></section>
+      <section className="panel"><h2>Prompt v2 (<code>pandas-clean-v2</code>)</h2>
+        <p>Authored after observing Prompt v1 failures on dev seeds <code>23</code> and <code>77</code>. It specifies the exact Python 3.13.2 / pandas 2.3.3 / NumPy 2.2.5 runtime, AST sandbox rules, a generic pandas 2.x cheat sheet, the data dictionary (types, ranges, enums, canonical formats, keys, unit columns), and an 18-row corrupted dev sample — with no benchmark-specific corruption hints, no ledger, and no truth.</p>
+        <details><summary>View exact <code>prompts/pandas-clean-v2.md</code> template</summary><pre><code>{`Write one plain Python function \`def clean(df):\` that returns a cleaned pandas DataFrame.
+
+ENVIRONMENT & AST SANDBOX CONSTRAINTS:
+- Runtime: Python 3.13.2, pandas 2.3.3, NumPy 2.2.5.
+- Allowed imports ONLY: pandas, numpy, re, math, datetime, string, collections, unicodedata.
+- No I/O, no network, no printing, no dunder attributes, no nested \`def\`, no \`try/except\`, no type annotations or default arguments on \`clean(df)\`.
+- Module scope may contain ONLY imports and \`def clean(df):\`. Return plain Python source alone (no prose).
+
+PANDAS 2.3 COMPATIBILITY CHEAT SHEET:
+- Use \`Series.between(low, high, inclusive="both")\` — NEVER \`inclusive=True\` or \`inclusive=False\`.
+- Never use \`DataFrame.append\` (removed in pandas 2.x).
+- Use \`groupby(...).transform(...)\` cleanly without deprecated arguments.
+- Preserve valid original offsets when parsing mixed-offset timestamps, and avoid \`errors="coerce"\` where it would erase valid values.
+
+CLEANING RULES:
+- Work on \`df = df.copy()\`. Preserve the input index, row order, and row count except for exact or clearly duplicate rows (keep the first occurrence); do NOT delete original rows unless clearly duplicate.
+- Fix whitespace, encoding, and case problems in text and categorical fields.
+- Check that values fit their column's valid domain, range, pattern, and canonical format (ISO \`YYYY-MM-DD\` for dates, ISO-8601 with offset preserved for timestamps).
+- Use the data dictionary's unit columns where present.
+- Do NOT replace unparseable or out-of-range values with NaN/None unless no repair is possible (nulls are not schema-valid).
+- Make \`clean(df)\` strictly idempotent: \`clean(clean(df)).equals(clean(df))\`.`}</code></pre></details></section>
       <section className="panel"><h2>Runtime and sources</h2><p>Pyodide 0.29.4 runs Python 3.13.2 with pandas 2.3.3 and NumPy 2.2.5. The frontend uses Vite 8.4.0 and React 19.2.0. The same Python benchmark powers shipped examples and live runs.</p>
         <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a></p></section>
     </div>
@@ -449,7 +493,32 @@ function Methodology() {
 function App() {
   const [current, setCurrent] = useState(() => readRoute(location.hash));
   const [index, setIndex] = useState<ReplayIndex>();
+  const [evalSummary, setEvalSummary] = useState<EvalSummary>();
   const [indexError, setIndexError] = useState(false);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    navigator.serviceWorker.register("/sw.js").then((reg) => {
+      if (reg.waiting) setWaitingWorker(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener("statechange", () => {
+          if (next.state === "installed" && navigator.serviceWorker.controller) {
+            setWaitingWorker(next);
+          }
+        });
+      });
+    }).catch(() => {});
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+  }, []);
   useEffect(() => {
     function change() {
       const next = readRoute(location.hash);
@@ -464,17 +533,29 @@ function App() {
       if (!response.ok) throw new Error("Replay index unavailable");
       return response.json() as Promise<ReplayIndex>;
     }).then(setIndex).catch(() => { if (!abort.signal.aborted) setIndexError(true); });
+    fetch("/replays/eval-summary.json", { signal: abort.signal }).then((response) => {
+      if (!response.ok) return undefined;
+      return response.json() as Promise<EvalSummary>;
+    }).then((data) => { if (data) setEvalSummary(data); }).catch(() => {});
     return () => { abort.abort(); removeEventListener("hashchange", change); };
   }, []);
   const { page, config } = current;
   return <>
     <a href="#main" className="skip" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
     <Header page={page} />
+    {waitingWorker && (
+      <div className="notice" role="status" aria-live="polite">
+        <strong>Update available.</strong> A newer cached version of Data Chaos Lab is ready.{" "}
+        <button className="button secondary" onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}>
+          Reload to update
+        </button>
+      </div>
+    )}
     <main id="main" tabIndex={-1}>
       {page === "home" && <Home index={index} />}
       {page === "methodology" && <Methodology />}
       {index && page === "lab" && <Lab config={config} index={index} />}
-      {index && page === "leaderboard" && <Leaderboard index={index} />}
+      {index && page === "leaderboard" && <Leaderboard index={index} evalSummary={evalSummary} />}
       {index && page === "break" && <BreakIt config={config} index={index} />}
       {!index && page !== "methodology" && <p className="notice" role={indexError ? "alert" : "status"}>
         {indexError ? "Could not load the replay index. Reload the page to try again." : "Loading the replay index…"}
