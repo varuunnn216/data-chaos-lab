@@ -24,7 +24,10 @@ function Header({ page }: { page: Page }) {
     <nav aria-label="Main navigation">{nav.map(([key, label]) => (
       <a key={key} href={route(key)} aria-current={page === key ? "page" : undefined}>{label}</a>
     ))}</nav>
-    <span className="privacy"><i /> Browser-based</span>
+    <div className="header-right">
+      <a className="repo-link" href="https://github.com/varuunnn216/data-chaos-lab" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <span className="privacy"><i /> Browser-based</span>
+    </div>
   </div></header>;
 }
 
@@ -148,9 +151,11 @@ function Scorecard({ run }: { run: Run }) {
   const { scores } = run;
   return <>
     <div className="score-grid">
-      <SpotlightCard className="panel score headline"><span>Cell Repair F1</span><strong><CountUp value={scores.repair_f1} mode="percent" /></strong><small>Harmonic mean of precision and recall</small></SpotlightCard>
-      <SpotlightCard className="panel score"><span>Recovery rate</span><strong><CountUp value={scores.recovery_rate} mode="percent" /></strong><small>{scores.restored_cells.toLocaleString("en")} of {scores.injected_cells.toLocaleString("en")} cells repaired</small></SpotlightCard>
-      <SpotlightCard className="panel score"><span>Collateral damage</span><strong><CountUp value={scores.damage_rate} mode="percent" /></strong><small>{scores.damaged_cells.toLocaleString("en")} cells damaged</small></SpotlightCard>
+      <SpotlightCard className="panel score headline"><span>Cell Repair F1</span><strong><CountUp value={scores.repair_f1} mode="percent" /></strong><small>2 × Precision × Recall ÷ (Precision + Recall)</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Precision</span><strong><CountUp value={scores.precision} mode="percent" /></strong><small>Restored cells ÷ all changed &amp; added cells ({scores.restored_cells.toLocaleString("en")} / {scores.changed_cells.toLocaleString("en")})</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Recall</span><strong><CountUp value={scores.recovery_rate} mode="percent" /></strong><small>Restored cells ÷ net corrupted truth cells ({scores.restored_cells.toLocaleString("en")} / {scores.injected_cells.toLocaleString("en")})</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Recovery rate</span><strong><CountUp value={scores.recovery_rate} mode="percent" /></strong><small>{scores.restored_cells.toLocaleString("en")} of {scores.injected_cells.toLocaleString("en")} corrupted cells repaired</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Collateral damage</span><strong><CountUp value={scores.damage_rate} mode="percent" /></strong><small>{scores.damaged_cells.toLocaleString("en")} originally correct cells damaged</small></SpotlightCard>
       <SpotlightCard className="panel score"><span>Net score</span><strong><CountUp value={scores.net_score} mode="decimal" /></strong><small>100 × (recovery − damage)</small></SpotlightCard>
     </div>
     <details className="panel metrics"><summary>Additional metrics</summary>
@@ -179,14 +184,38 @@ function Diff({ run }: { run: Run }) {
   const [start, setStart] = useState(0);
   const [markedOnly, setMarkedOnly] = useState(false);
   const [filterRevision, setFilterRevision] = useState(0);
+  const [changeCursor, setChangeCursor] = useState(0);
   const prepared = useMemo(() => prepareDiff(run), [run]);
   const { status, injected, duplicates, original, repaired, ids, markedRows } = prepared;
   const shown = visibleDiffRows(ids, markedRows, markedOnly);
+  const changedIndices = useMemo(
+    () => shown.reduce<number[]>((acc, id, idx) => (markedRows.has(id) ? [...acc, idx] : acc), []),
+    [shown, markedRows],
+  );
   const rowHeight = 48;
   const safeStart = Math.min(start, Math.max(0, shown.length - 1));
   const leftPane = useRef<HTMLDivElement>(null);
   const rightPane = useRef<HTMLDivElement>(null);
-  const trackStyle = { gridTemplateColumns: `62px repeat(${run.columns.length}, 146px)` };
+  const colWidth = (col: string) => (["email", "timestamp", "description"].includes(col) ? "240px" : ["customer", "product", "sku"].includes(col) ? "180px" : "152px");
+  const trackStyle = { gridTemplateColumns: `66px ${run.columns.map(colWidth).join(" ")}` };
+  const scrollToRow = (rowIndex: number) => {
+    const top = Math.max(0, rowIndex * rowHeight);
+    if (leftPane.current) leftPane.current.scrollTop = top;
+    if (rightPane.current) rightPane.current.scrollTop = top;
+    setStart(Math.max(0, rowIndex - 2));
+  };
+  useEffect(() => {
+    if (changedIndices.length > 0 && !markedOnly) {
+      setChangeCursor(0);
+      scrollToRow(changedIndices[0]);
+    }
+  }, [run, markedOnly, changedIndices]);
+  const jumpNextChange = () => {
+    if (!changedIndices.length) return;
+    const next = (changeCursor + 1) % changedIndices.length;
+    setChangeCursor(next);
+    scrollToRow(changedIndices[next]);
+  };
   const scroll = (event: UIEvent<HTMLDivElement>, side: number) => {
     const top = event.currentTarget.scrollTop;
     const other = side ? leftPane.current : rightPane.current;
@@ -194,9 +223,14 @@ function Diff({ run }: { run: Run }) {
     setStart(Math.max(0, Math.floor(top / rowHeight) - 2));
   };
   return <section className="diff panel" aria-labelledby="diff-title">
-    <div className="panel-title"><div><h2 id="diff-title">Cell diff</h2><p>Corrupted input and cleaned output share the same row IDs.</p></div>
-      <label className="toggle"><input type="checkbox" checked={markedOnly}
-        onChange={(event) => { setMarkedOnly(event.target.checked); setStart(0); setFilterRevision((current) => current + 1); }} /> Changes only</label></div>
+    <div className="panel-title"><div><h2 id="diff-title">Cell diff</h2><p>Corrupted input and cleaned output share the same row IDs. Scrolled to the first changed row.</p></div>
+      <div className="diff-tools">
+        <button type="button" className="button secondary" disabled={!changedIndices.length} onClick={jumpNextChange}>
+          Next change ({changedIndices.length ? `${(changeCursor % changedIndices.length) + 1}/${changedIndices.length}` : "0"})
+        </button>
+        <label className="toggle"><input type="checkbox" checked={markedOnly}
+          onChange={(event) => { setMarkedOnly(event.target.checked); setStart(0); setChangeCursor(0); setFilterRevision((current) => current + 1); }} /> Changes only</label>
+      </div></div>
     <div className="legend"><span className="cell-injected">◇ Injected</span>
       {Object.entries(names).map(([key, label]) => <span key={key} className={`cell-${key}`}>{marks[key as Status]} {label}</span>)}</div>
     <div className="diff-panes">
@@ -291,7 +325,8 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
     {run ? <>
       <Scorecard run={run} /><Diff key={`${key}-${run === liveRun}`} run={run} />
       <details className="panel code"><summary>Cleaner code and plan</summary><p>{run.plan}</p>
-        <p>Recorded cleaner runtime {run.runtimeMs.toFixed(1)} ms</p><pre><code>{run.code}</code></pre></details>
+        <p>Recorded cleaner runtime {run.runtimeMs.toFixed(1)} ms</p><pre><code>{run.code}</code></pre>
+        <p className="code-note">Library source as shipped in the <code>chaoslab</code> package.</p></details>
     </> : !error && <p className="notice" role="status">{match ? "Loading static replay…" : "This configuration has no static replay. Select Run live to generate and score it."}</p>}
   </>;
 }
@@ -300,59 +335,90 @@ function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSummary?:
   const groups = summarize(index.runs);
   const fmt = (stat: { mean: number; min: number; max: number } | null) =>
     stat ? <>{percent(stat.mean)}<small>{percent(stat.min)}–{percent(stat.max)}</small></> : "—";
-  const worst = [...index.runs].sort((a, b) => a.scores.repair_f1 - b.scores.repair_f1).slice(0, 3);
-  const damage = [...index.runs].sort((a, b) => b.scores.damaged_cells - a.scores.damaged_cells).slice(0, 3);
+  const nonTrivialReplays = index.runs.filter((run) => run.config.agent !== "oracle" && run.config.agent !== "noop");
+  const worst = [...nonTrivialReplays].sort((a, b) => a.scores.repair_f1 - b.scores.repair_f1).slice(0, 3);
+  const damage = [...nonTrivialReplays].filter((run) => run.scores.damaged_cells > 0).sort((a, b) => b.scores.damaged_cells - a.scores.damaged_cells).slice(0, 3);
   return <>
     <Heading eyebrow="Held-Out & Replay Results" title="Leaderboard">Final v1 evaluation. LLM coverage is partial. Free-tier models, one generation per cell.</Heading>
     {evalSummary && <>
-      <p className="notice"><strong>{evalSummary.status}</strong> {evalSummary.caveat} Fresh frozen seeds <code>2001–2020</code> ({evalSummary.uniqueCasesTotal} unique cases, {evalSummary.totalTrials} sandbox trials).</p>
-      <SpotlightCard as="section" className="panel result-table"><h2>Held-out evaluation (seeds 2001–2020)</h2><div className="overflow" tabIndex={0} aria-label="Held-out evaluation table">
-        <table><thead><tr><th>Agent</th><th>Prompt</th><th>Trials (Unique)</th><th>OK / Fail</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Idempotent</th></tr></thead>
-          <tbody>{evalSummary.rows.map((row) => {
-            const state = evalRowState(row);
-            return <tr key={row.id}><th scope="row">{row.label}{row.coveredDatasets && <small>{row.coveredDatasets}</small>}</th>
+      <div className="notice">
+        <p><strong>{evalSummary.status}</strong> {evalSummary.caveat} Fresh frozen seeds <code>2001–2020</code> ({evalSummary.uniqueCasesTotal} unique cases, {evalSummary.totalTrials.toLocaleString("en")} sandbox trials).</p>
+        <p style={{ marginTop: "8px" }}><strong>Baseline disclosure:</strong> {evalSummary.baselineDisclosure}</p>
+      </div>
+      <SpotlightCard as="section" className="panel result-table"><h2>Held-out evaluation (seeds 2001–2020)</h2>
+        <p className="scroll-hint">Scroll horizontally to view all columns →</p>
+        <div className="overflow" tabIndex={0} aria-label="Held-out evaluation table">
+          <table><thead><tr><th>Agent &amp; Coverage</th><th>Prompt</th><th>Trials (Unique)</th><th>OK / Fail</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Idempotent</th></tr></thead>
+            <tbody>{evalSummary.rows.map((row) => {
+              const state = evalRowState(row);
+              const infraOnly = !row.hasRecording && row.note === "attempted, failed: infrastructure";
+              return <tr key={row.id}><th scope="row">{row.label}
+                {row.coveredDatasets && <small>Datasets: {row.coveredDatasets}</small>}
+                {row.note && !infraOnly && <small>{row.note}</small>}
+              </th>
+                <td><code>{row.promptVersion}</code></td>
+                <td>{row.trials} ({row.uniqueCases})</td>
+                <td>{infraOnly ? <span className="pill pill-warn">attempted, failed: infrastructure</span> : state === "no recording" ? <span className="pill pill-none">no recording</span> : `${row.ok} / ${row.agentFailures}`}</td>
+                <td>{infraOnly ? <span className="pill pill-warn">attempted, failed: infrastructure</span> : state === "no recording" ? <span className="pill pill-none">no recording</span> : fmt(row.f1)}</td>
+                <td>{fmt(row.recovery)}</td>
+                <td>{fmt(row.damage)}</td>
+                <td>{row.idempotent ?? "—"}</td>
+              </tr>;
+            })}</tbody></table>
+        </div></SpotlightCard>
+      <SpotlightCard as="section" className="panel result-table"><h2>Recording coverage (model × dataset × prompt)</h2>
+        <p className="scroll-hint">Scroll horizontally to view all columns →</p>
+        <div className="overflow" tabIndex={0} aria-label="Recording coverage table">
+          <table><thead><tr><th>Model</th><th>Prompt</th><th>Orders</th><th>Sensors</th><th>Catalog</th></tr></thead>
+            <tbody>{evalSummary.coverage.map((row) => <tr key={`${row.model}-${row.promptVersion}`}>
+              <th scope="row"><code>{row.model}</code></th>
               <td><code>{row.promptVersion}</code></td>
-              <td>{row.trials} ({row.uniqueCases})</td>
-              <td>{state === "no recording" ? <span className="pill pill-none">no recording</span> : `${row.ok} / ${row.agentFailures}`}</td>
-              <td>{state === "no recording" ? <span className="pill pill-none">no recording</span> : fmt(row.f1)}</td>
-              <td>{fmt(row.recovery)}</td>
-              <td>{fmt(row.damage)}</td>
-              <td>{row.idempotent ?? "—"}</td>
-            </tr>;
-          })}</tbody></table>
-      </div></SpotlightCard>
-      <SpotlightCard as="section" className="panel result-table"><h2>Recording coverage (model × dataset × prompt)</h2><div className="overflow" tabIndex={0} aria-label="Recording coverage table">
-        <table><thead><tr><th>Model</th><th>Prompt</th><th>Orders</th><th>Sensors</th><th>Catalog</th></tr></thead>
-          <tbody>{evalSummary.coverage.map((row) => <tr key={`${row.model}-${row.promptVersion}`}>
-            <th scope="row"><code>{row.model}</code></th>
-            <td><code>{row.promptVersion}</code></td>
-            <td><span className={coveragePillClass(row.datasets.orders)}>{row.datasets.orders}</span></td>
-            <td><span className={coveragePillClass(row.datasets.sensors)}>{row.datasets.sensors}</span></td>
-            <td><span className={coveragePillClass(row.datasets.catalog)}>{row.datasets.catalog}</span></td>
-          </tr>)}</tbody></table>
-      </div></SpotlightCard>
+              <td><span className={coveragePillClass(row.datasets.orders)}>{row.datasets.orders}</span></td>
+              <td><span className={coveragePillClass(row.datasets.sensors)}>{row.datasets.sensors}</span></td>
+              <td><span className={coveragePillClass(row.datasets.catalog)}>{row.datasets.catalog}</span></td>
+            </tr>)}</tbody></table>
+        </div></SpotlightCard>
     </>}
-    <SpotlightCard as="section" className="panel result-table"><h2>Agent scores</h2><div className="overflow" tabIndex={0} aria-label="Agent scores table">
-      <table><thead><tr><th>Agent</th><th>Runs</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Net score</th></tr></thead>
-        <tbody>{groups.map((group) => <tr key={group.agent}><th scope="row">{agents[group.agent]}</th><td>{group.group.length}</td>
-          <td>{fmt(group.f1)}</td><td>{fmt(group.recovery)}</td><td>{fmt(group.damage)}</td>
-          <td>{group.net?.mean.toFixed(1)}<small>{group.net?.min.toFixed(1)}–{group.net?.max.toFixed(1)}</small></td></tr>)}</tbody></table>
-    </div></SpotlightCard>
-    <SpotlightCard as="section" className="panel result-table"><h2>Recovery by corruption</h2><div className="overflow" tabIndex={0} aria-label="Recovery by corruption heatmap">
-      <table className="heatmap"><thead><tr><th>Agent</th>{index.kinds.map((kind) => <th key={kind}>{labels[kind]}</th>)}</tr></thead>
-        <tbody>{groups.map(({ agent, group }) => <tr key={agent}><th scope="row">{agents[agent]}</th>
-          {index.kinds.map((kind) => {
-            const total = group.reduce((sum, run) => sum + (run.scores.per_type[kind]?.injected ?? 0), 0);
-            const fixed = group.reduce((sum, run) => sum + (run.scores.per_type[kind]?.restored ?? 0), 0);
-            const rate = total ? fixed / total : null;
-            return <td className={(rate ?? 0) >= .75 ? "high" : (rate ?? 0) >= .25 ? "mid" : "low"} key={kind}>{percent(rate)}</td>;
-          })}</tr>)}</tbody></table></div></SpotlightCard>
-    <SpotlightCard as="section" className="panel shame"><h2>Hall of Shame</h2><div className="card-grid two">
-      {([["Lowest Cell Repair F1", worst], ["Most collateral damage", damage]] as const).map(([title, list]) => <div key={title}>
-        <h3>{title}</h3><ol>{list.map((item) => <li key={replayKey(item.config)}><a href={route("lab", item.config)}>
-          {datasets[item.config.dataset].name} · {item.config.level} · {item.config.seed}<small>{agents[item.config.agent]} · {title.startsWith("Lowest") ? percent(item.scores.repair_f1) : `${item.scores.damaged_cells} damaged cells`}</small>
-        </a></li>)}</ol></div>)}
-    </div></SpotlightCard>
+    <SpotlightCard as="section" className="panel result-table"><h2>Replay runs on dev seeds 23 and 77 (18 cases)</h2>
+      <p className="scroll-hint">Scroll horizontally to view all columns →</p>
+      <div className="overflow" tabIndex={0} aria-label="Agent scores table">
+        <table><thead><tr><th>Agent</th><th>Runs</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Net score</th></tr></thead>
+          <tbody>{groups.map((group) => <tr key={group.agent}><th scope="row">{agents[group.agent]}</th><td>{group.group.length}</td>
+            <td>{fmt(group.f1)}</td><td>{fmt(group.recovery)}</td><td>{fmt(group.damage)}</td>
+            <td>{group.net?.mean.toFixed(1)}<small>{group.net?.min.toFixed(1)}–{group.net?.max.toFixed(1)}</small></td></tr>)}</tbody></table>
+      </div></SpotlightCard>
+    <SpotlightCard as="section" className="panel result-table"><h2>Recovery by corruption</h2>
+      <p className="scroll-hint">Scroll horizontally to view all columns →</p>
+      <div className="overflow" tabIndex={0} aria-label="Recovery by corruption heatmap">
+        <table className="heatmap"><thead><tr><th>Agent</th>{index.kinds.map((kind) => <th key={kind}>{labels[kind]}</th>)}</tr></thead>
+          <tbody>{groups.map(({ agent, group }) => <tr key={agent}><th scope="row">{agents[agent]}</th>
+            {index.kinds.map((kind) => {
+              const total = group.reduce((sum, run) => sum + (run.scores.per_type[kind]?.injected ?? 0), 0);
+              const fixed = group.reduce((sum, run) => sum + (run.scores.per_type[kind]?.restored ?? 0), 0);
+              const rate = total ? fixed / total : null;
+              return <td className={(rate ?? 0) >= .75 ? "high" : (rate ?? 0) >= .25 ? "mid" : "low"} key={kind}>{percent(rate)}</td>;
+            })}</tr>)}</tbody></table></div></SpotlightCard>
+    <SpotlightCard as="section" className="panel shame"><h2>Hall of Shame</h2>
+      <p>Excludes oracle and no-op. Real failure categories from frozen recordings and fresh-seed trials (2001–2020):</p>
+      {evalSummary?.shameCategories && <div className="overflow" tabIndex={0} aria-label="Failure categories table">
+        <table><thead><tr><th>Failure Category</th><th>Recordings</th><th>Observed Count</th><th>One-Line Cause</th></tr></thead>
+          <tbody>{evalSummary.shameCategories.map((cat) => <tr key={cat.category}>
+            <th scope="row">{cat.category}</th>
+            <td>{cat.recordings}</td>
+            <td>{cat.trialsOrAttempts}</td>
+            <td>{cat.detail.replace(/`/g, "")}</td>
+          </tr>)}</tbody></table>
+      </div>}
+      <div className="card-grid two" style={{ marginTop: "18px" }}>
+        <div><h3>Lowest Cell Repair F1 (dev replays, excluding oracle &amp; no-op)</h3><ol>{worst.map((item) => <li key={replayKey(item.config)}><a href={route("lab", item.config)}>
+          {datasets[item.config.dataset].name} · {item.config.level} · seed {item.config.seed}<small>{agents[item.config.agent]} · {percent(item.scores.repair_f1)}</small>
+        </a></li>)}</ol></div>
+        <div><h3>Collateral damage &gt; 0 (dev replays)</h3>
+          {damage.length > 0 ? <ol>{damage.map((item) => <li key={replayKey(item.config)}><a href={route("lab", item.config)}>
+            {datasets[item.config.dataset].name} · {item.config.level} · seed {item.config.seed}<small>{agents[item.config.agent]} · {item.scores.damaged_cells} damaged cells</small>
+          </a></li>)}</ol> : <p>No shipped dev replay caused collateral damage (0 damaged cells across all non-trivial replays).</p>}
+        </div>
+      </div></SpotlightCard>
   </>;
 }
 
@@ -426,7 +492,7 @@ function BreakIt({ config, index }: { config: Config; index: ReplayIndex }) {
     levels.map((level) => ({ name: level, runs: presets.filter((run) => run.config.level === level) }));
   const change = (next: Config) => { location.hash = route("break", next); };
   return <>
-    <Heading eyebrow="Stress Testing" title="Break It">Sweep corruption intensity from 0% to 100% and observe how Cell Repair F1 degrades across cleaners.</Heading>
+    <Heading eyebrow="Stress Testing" title="Break It">Compare the three presets; run the live sweep for finer intensity steps.</Heading>
     <Controls config={config} index={index} onChange={change} disabled={live.busy} />
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions"><div className="mode"><i /> {hasLive ? "Live sweep" : "Static preset comparison"}</div>
@@ -461,8 +527,8 @@ function Methodology() {
         <p>F1 penalizes missed errors and harmful or unnecessary edits. An untouched input with no cell errors scores one by convention. Duplicate removal is tracked with separate precision and recall.</p></SpotlightCard>
       <SpotlightCard as="section" className="panel"><h2>Recovery and damage</h2><p>Damage is incorrectly changed, formerly correct cells divided by originally correct cells. Deleting a good row can damage all its cells. Added rows also count toward damage. Net score is 100 × (recovery − damage).</p>
         <p>At higher corruption rates, recovery has more opportunities and the pool of originally correct cells shrinks. Floats are compared with tolerance. Dates and explicit units use canonical forms.</p></SpotlightCard>
-      <SpotlightCard as="section" className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based agent normalizes and imputes without using the ledger. Static scores and cleaner timings come from bundled development runs. Live timings come from this browser.</p>
-        <p>Synthetic defects and fixed conversion rules simplify real data. Hidden units can be ambiguous. Published held-out evaluations and recorded model agents are evaluated on frozen seeds inside Pyodide.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based baseline was hand-written by the benchmark author with knowledge of the corruption types it must undo (for example the exact junk characters and mojibake patterns), so it is closer to an upper bound for hand-written rules. The LLM prompts deliberately contain no such hints, so this is not a like-for-like comparison.</p>
+        <p>A separate schema-only <strong>Generic baseline</strong> (written only from column types, ranges, enums, and canonical formats without knowledge of corruption recipes; added after the main evaluation and not tuned on any seed) is evaluated on the same fresh seeds <code>2001–2020</code>. Synthetic defects and fixed conversion rules simplify real data.</p></SpotlightCard>
       <SpotlightCard as="section" className="panel"><h2>Evaluation integrity &amp; frozen seeds</h2>
         <p><strong>Final v1 evaluation. LLM coverage is partial.</strong> Recordings use free-tier models, one generation per cell, and are frozen for v1. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.</p>
         <p>Development and prompt tuning used only dev seeds <code>23</code> and <code>77</code> (never held-out seeds or the answer key). An interim held-out run on seeds <code>1001–1020</code> revealed deprecated pandas 1.x syntax, destructive nulling, and a non-idempotency bug in the rule-based baseline (88/180 idempotent because deduplication ran before numeric imputation).</p>

@@ -40,6 +40,7 @@ export type EvalRow = {
   label: string;
   promptVersion: string;
   coveredDatasets: string | null;
+  note: string | null;
   hasRecording: boolean;
   trials: number;
   uniqueCases: number;
@@ -56,15 +57,23 @@ export type CoverageRow = {
   promptVersion: string;
   datasets: Record<Dataset, string>;
 };
+export type ShameCategory = {
+  category: string;
+  recordings: number;
+  trialsOrAttempts: string;
+  detail: string;
+};
 export type EvalSummary = {
   status: string;
   caveat: string;
+  baselineDisclosure: string;
   seeds: number[];
   seedsSha256: string | null;
   uniqueCasesTotal: number;
   totalTrials: number;
   rows: EvalRow[];
   coverage: CoverageRow[];
+  shameCategories: ShameCategory[];
 };
 export const initial: Config = { dataset: "orders", seed: 77, level: "rough", agent: "baseline" };
 export const percent = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
@@ -84,7 +93,8 @@ export function evalRowState(row: Pick<EvalRow, "hasRecording" | "ok" | "agentFa
 export function coveragePillClass(status: string): string {
   if (status === "clean") return "pill pill-clean";
   if (status === "no recording") return "pill pill-none";
-  if (status.includes("failed") && !status.startsWith("infra_failed")) return "pill pill-fail";
+  if (status.includes("infrastructure") || status.startsWith("infra_failed") || status === "paused_budget") return "pill pill-warn";
+  if (status.includes("failed")) return "pill pill-fail";
   return "pill pill-warn";
 }
 

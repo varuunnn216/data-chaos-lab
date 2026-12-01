@@ -36,6 +36,10 @@ export function useLive() {
   }
   async function run(configs: Config[], detail: boolean, onDone: (results: (Run | Summary)[]) => void, fixture?: "timeout" | "copy") {
     if (active.current) return;
+    if (typeof Worker === "undefined" || typeof WebAssembly === "undefined") {
+      setPhase({ kind: "error", message: "Live execution is unavailable in this browser (Web Workers or WebAssembly missing). Static replays and the leaderboard remain fully available." });
+      return;
+    }
     active.current = true;
     let controller: AbortController | null = null;
     try {
