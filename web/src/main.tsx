@@ -7,6 +7,7 @@ import {
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run, Status, Summary } from "./model";
 import { useLive } from "./useLive";
+import { ChaosGridBackground } from "./bits";
 import "./style.css";
 
 const nav: [Page, string][] = [["lab", "Lab"], ["leaderboard", "Leaderboard"], ["break", "Break It"], ["methodology", "Methodology"]];
@@ -541,27 +542,32 @@ function App() {
   }, []);
   const { page, config } = current;
   return <>
-    <a href="#main" className="skip" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
-    <Header page={page} />
-    {waitingWorker && (
-      <div className="notice" role="status" aria-live="polite">
-        <strong>Update available.</strong> A newer cached version of Data Chaos Lab is ready.{" "}
-        <button className="button secondary" onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}>
-          Reload to update
-        </button>
-      </div>
-    )}
-    <main id="main" tabIndex={-1}>
-      {page === "home" && <Home index={index} />}
-      {page === "methodology" && <Methodology />}
-      {index && page === "lab" && <Lab config={config} index={index} />}
-      {index && page === "leaderboard" && <Leaderboard index={index} evalSummary={evalSummary} />}
-      {index && page === "break" && <BreakIt config={config} index={index} />}
-      {!index && page !== "methodology" && <p className="notice" role={indexError ? "alert" : "status"}>
-        {indexError ? "Could not load the replay index. Reload the page to try again." : "Loading the replay index…"}
-      </p>}
-    </main>
-    <footer><div><a className="brand" href={route("home")}><Mark /> Data Chaos Lab</a><span>Synthetic data. Reproducible runs.</span></div></footer>
+    <ChaosGridBackground />
+    <div className="app-shell">
+      <a href="#main" className="skip" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
+      <Header page={page} />
+      {waitingWorker && (
+        <div className="notice" role="status" aria-live="polite">
+          <strong>Update available.</strong> A newer cached version of Data Chaos Lab is ready.{" "}
+          <button className="button secondary" onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}>
+            Reload to update
+          </button>
+        </div>
+      )}
+      <main id="main" tabIndex={-1}>
+        <div key={page} className="page-frame">
+          {page === "home" && <Home index={index} />}
+          {page === "methodology" && <Methodology />}
+          {index && page === "lab" && <Lab config={config} index={index} />}
+          {index && page === "leaderboard" && <Leaderboard index={index} evalSummary={evalSummary} />}
+          {index && page === "break" && <BreakIt config={config} index={index} />}
+          {!index && page !== "methodology" && <p className="notice" role={indexError ? "alert" : "status"}>
+            {indexError ? "Could not load the replay index. Reload the page to try again." : "Loading the replay index…"}
+          </p>}
+        </div>
+      </main>
+      <footer><div><a className="brand" href={route("home")}><Mark /> Data Chaos Lab</a><span>Synthetic data. Reproducible runs.</span></div></footer>
+    </div>
   </>;
 }
 
