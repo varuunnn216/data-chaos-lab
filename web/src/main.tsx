@@ -303,42 +303,42 @@ function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSummary?:
   const worst = [...index.runs].sort((a, b) => a.scores.repair_f1 - b.scores.repair_f1).slice(0, 3);
   const damage = [...index.runs].sort((a, b) => b.scores.damaged_cells - a.scores.damaged_cells).slice(0, 3);
   return <>
-    <Heading title="Leaderboard">Final v1 evaluation. LLM coverage is partial. Free-tier models, one generation per cell.</Heading>
+    <Heading eyebrow="Held-Out & Replay Results" title="Leaderboard">Final v1 evaluation. LLM coverage is partial. Free-tier models, one generation per cell.</Heading>
     {evalSummary && <>
       <p className="notice"><strong>{evalSummary.status}</strong> {evalSummary.caveat} Fresh frozen seeds <code>2001–2020</code> ({evalSummary.uniqueCasesTotal} unique cases, {evalSummary.totalTrials} sandbox trials).</p>
-      <section className="panel result-table"><h2>Held-out evaluation (seeds 2001–2020)</h2><div className="overflow" tabIndex={0} aria-label="Held-out evaluation table">
-        <table><thead><tr><th>Agent</th><th>Prompt</th><th>Trials (Unique)</th><th>OK / Fail</th><th>Cell F1</th><th>Recovery</th><th>Damage</th><th>Idempotent</th></tr></thead>
+      <SpotlightCard as="section" className="panel result-table"><h2>Held-out evaluation (seeds 2001–2020)</h2><div className="overflow" tabIndex={0} aria-label="Held-out evaluation table">
+        <table><thead><tr><th>Agent</th><th>Prompt</th><th>Trials (Unique)</th><th>OK / Fail</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Idempotent</th></tr></thead>
           <tbody>{evalSummary.rows.map((row) => {
             const state = evalRowState(row);
             return <tr key={row.id}><th scope="row">{row.label}{row.coveredDatasets && <small>{row.coveredDatasets}</small>}</th>
               <td><code>{row.promptVersion}</code></td>
               <td>{row.trials} ({row.uniqueCases})</td>
-              <td>{state === "no recording" ? <span className="tag">no recording</span> : `${row.ok} / ${row.agentFailures}`}</td>
-              <td>{state === "no recording" ? <span className="tag">no recording</span> : fmt(row.f1)}</td>
+              <td>{state === "no recording" ? <span className="pill pill-none">no recording</span> : `${row.ok} / ${row.agentFailures}`}</td>
+              <td>{state === "no recording" ? <span className="pill pill-none">no recording</span> : fmt(row.f1)}</td>
               <td>{fmt(row.recovery)}</td>
               <td>{fmt(row.damage)}</td>
               <td>{row.idempotent ?? "—"}</td>
             </tr>;
           })}</tbody></table>
-      </div></section>
-      <section className="panel result-table"><h2>Recording coverage (model × dataset × prompt)</h2><div className="overflow" tabIndex={0} aria-label="Recording coverage table">
+      </div></SpotlightCard>
+      <SpotlightCard as="section" className="panel result-table"><h2>Recording coverage (model × dataset × prompt)</h2><div className="overflow" tabIndex={0} aria-label="Recording coverage table">
         <table><thead><tr><th>Model</th><th>Prompt</th><th>Orders</th><th>Sensors</th><th>Catalog</th></tr></thead>
           <tbody>{evalSummary.coverage.map((row) => <tr key={`${row.model}-${row.promptVersion}`}>
             <th scope="row"><code>{row.model}</code></th>
             <td><code>{row.promptVersion}</code></td>
-            <td><code>{row.datasets.orders}</code></td>
-            <td><code>{row.datasets.sensors}</code></td>
-            <td><code>{row.datasets.catalog}</code></td>
+            <td><span className={coveragePillClass(row.datasets.orders)}>{row.datasets.orders}</span></td>
+            <td><span className={coveragePillClass(row.datasets.sensors)}>{row.datasets.sensors}</span></td>
+            <td><span className={coveragePillClass(row.datasets.catalog)}>{row.datasets.catalog}</span></td>
           </tr>)}</tbody></table>
-      </div></section>
+      </div></SpotlightCard>
     </>}
-    <section className="panel result-table"><h2>Agent scores</h2><div className="overflow" tabIndex={0} aria-label="Agent scores table">
-      <table><thead><tr><th>Agent</th><th>Runs</th><th>Cell F1</th><th>Recovery</th><th>Damage</th><th>Net score</th></tr></thead>
+    <SpotlightCard as="section" className="panel result-table"><h2>Agent scores</h2><div className="overflow" tabIndex={0} aria-label="Agent scores table">
+      <table><thead><tr><th>Agent</th><th>Runs</th><th>Cell Repair F1</th><th>Recovery</th><th>Damage</th><th>Net score</th></tr></thead>
         <tbody>{groups.map((group) => <tr key={group.agent}><th scope="row">{agents[group.agent]}</th><td>{group.group.length}</td>
           <td>{fmt(group.f1)}</td><td>{fmt(group.recovery)}</td><td>{fmt(group.damage)}</td>
           <td>{group.net?.mean.toFixed(1)}<small>{group.net?.min.toFixed(1)}–{group.net?.max.toFixed(1)}</small></td></tr>)}</tbody></table>
-    </div></section>
-    <section className="panel result-table"><h2>Recovery by corruption</h2><div className="overflow" tabIndex={0} aria-label="Recovery by corruption heatmap">
+    </div></SpotlightCard>
+    <SpotlightCard as="section" className="panel result-table"><h2>Recovery by corruption</h2><div className="overflow" tabIndex={0} aria-label="Recovery by corruption heatmap">
       <table className="heatmap"><thead><tr><th>Agent</th>{index.kinds.map((kind) => <th key={kind}>{labels[kind]}</th>)}</tr></thead>
         <tbody>{groups.map(({ agent, group }) => <tr key={agent}><th scope="row">{agents[agent]}</th>
           {index.kinds.map((kind) => {
@@ -346,13 +346,13 @@ function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSummary?:
             const fixed = group.reduce((sum, run) => sum + (run.scores.per_type[kind]?.restored ?? 0), 0);
             const rate = total ? fixed / total : null;
             return <td className={(rate ?? 0) >= .75 ? "high" : (rate ?? 0) >= .25 ? "mid" : "low"} key={kind}>{percent(rate)}</td>;
-          })}</tr>)}</tbody></table></div></section>
-    <section className="panel shame"><h2>Hall of Shame</h2><div className="card-grid two">
-      {([["Lowest repair F1", worst], ["Most collateral damage", damage]] as const).map(([title, list]) => <div key={title}>
+          })}</tr>)}</tbody></table></div></SpotlightCard>
+    <SpotlightCard as="section" className="panel shame"><h2>Hall of Shame</h2><div className="card-grid two">
+      {([["Lowest Cell Repair F1", worst], ["Most collateral damage", damage]] as const).map(([title, list]) => <div key={title}>
         <h3>{title}</h3><ol>{list.map((item) => <li key={replayKey(item.config)}><a href={route("lab", item.config)}>
           {datasets[item.config.dataset].name} · {item.config.level} · {item.config.seed}<small>{agents[item.config.agent]} · {title.startsWith("Lowest") ? percent(item.scores.repair_f1) : `${item.scores.damaged_cells} damaged cells`}</small>
         </a></li>)}</ol></div>)}
-    </div></section>
+    </div></SpotlightCard>
   </>;
 }
 
@@ -426,7 +426,7 @@ function BreakIt({ config, index }: { config: Config; index: ReplayIndex }) {
     levels.map((level) => ({ name: level, runs: presets.filter((run) => run.config.level === level) }));
   const change = (next: Config) => { location.hash = route("break", next); };
   return <>
-    <Heading title="Break It">Sweep the corruption intensity and watch repair quality change.</Heading>
+    <Heading eyebrow="Stress Testing" title="Break It">Sweep corruption intensity from 0% to 100% and observe how Cell Repair F1 degrades across cleaners.</Heading>
     <Controls config={config} index={index} onChange={change} disabled={live.busy} />
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions"><div className="mode"><i /> {hasLive ? "Live sweep" : "Static preset comparison"}</div>
@@ -453,21 +453,21 @@ function BreakIt({ config, index }: { config: Config; index: ReplayIndex }) {
 
 function Methodology() {
   return <>
-    <Heading title="Methodology">How the lab defines an error, a repair, and damage.</Heading>
+    <Heading eyebrow="Benchmark Specification" title="Methodology">How Data Chaos Lab defines an error, scores Cell Repair F1, and protects held-out evaluation integrity.</Heading>
     <div className="method-grid">
-      <section className="panel"><h2>Data and corruption</h2><p>Orders, sensors, and catalog entries are original synthetic data. A seed, dataset, and recipe determine the dirty data. The mutation ledger stores each edit and injected row in order and is reversible.</p>
-        <p>Recovery counts net altered truth cells once. A cell may have multiple contributing corruption types. Per-type recovery can therefore overlap. Per-type damage counts collateral changes on rows affected by that corruption, so a damaged cell may appear in several type totals.</p></section>
-      <section className="panel"><h2>Cell repair F1</h2><p>Recall is correctly restored cells divided by net corrupted truth cells. Precision is correctly restored cells divided by all changed truth cells and added cells. F1 is the harmonic mean of precision and recall.</p>
-        <p>F1 penalizes missed errors and harmful or unnecessary edits. An untouched input with no cell errors scores one by convention. Duplicate removal is tracked with separate precision and recall.</p></section>
-      <section className="panel"><h2>Recovery and damage</h2><p>Damage is incorrectly changed, formerly correct cells divided by originally correct cells. Deleting a good row can damage all its cells. Added rows also count toward damage. Net score is 100 × (recovery − damage).</p>
-        <p>At higher corruption rates, recovery has more opportunities and the pool of originally correct cells shrinks. Floats are compared with tolerance. Dates and explicit units use canonical forms.</p></section>
-      <section className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based agent normalizes and imputes without using the ledger. Static scores and cleaner timings come from bundled development runs. Live timings come from this browser.</p>
-        <p>Synthetic defects and fixed conversion rules simplify real data. Hidden units can be ambiguous. Published held-out evaluations and recorded model agents are reserved for the evaluation gate.</p></section>
-      <section className="panel"><h2>Evaluation integrity &amp; frozen seeds</h2>
+      <SpotlightCard as="section" className="panel"><h2>Data and corruption</h2><p>Orders, sensors, and catalog entries are original synthetic data. A seed, dataset, and recipe determine the dirty data. The mutation ledger stores each edit and injected row in order and is reversible.</p>
+        <p>Recovery counts net altered truth cells once. A cell may have multiple contributing corruption types. Per-type recovery can therefore overlap. Per-type damage counts collateral changes on rows affected by that corruption, so a damaged cell may appear in several type totals.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Cell Repair F1</h2><p>Recall is correctly restored cells divided by net corrupted truth cells. Precision is correctly restored cells divided by all changed truth cells and added cells. F1 is the harmonic mean of precision and recall.</p>
+        <p>F1 penalizes missed errors and harmful or unnecessary edits. An untouched input with no cell errors scores one by convention. Duplicate removal is tracked with separate precision and recall.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Recovery and damage</h2><p>Damage is incorrectly changed, formerly correct cells divided by originally correct cells. Deleting a good row can damage all its cells. Added rows also count toward damage. Net score is 100 × (recovery − damage).</p>
+        <p>At higher corruption rates, recovery has more opportunities and the pool of originally correct cells shrinks. Floats are compared with tolerance. Dates and explicit units use canonical forms.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Baselines and limits</h2><p>The no-op returns its input. The oracle reverses the ledger. The rule-based agent normalizes and imputes without using the ledger. Static scores and cleaner timings come from bundled development runs. Live timings come from this browser.</p>
+        <p>Synthetic defects and fixed conversion rules simplify real data. Hidden units can be ambiguous. Published held-out evaluations and recorded model agents are evaluated on frozen seeds inside Pyodide.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Evaluation integrity &amp; frozen seeds</h2>
         <p><strong>Final v1 evaluation. LLM coverage is partial.</strong> Recordings use free-tier models, one generation per cell, and are frozen for v1. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.</p>
         <p>Development and prompt tuning used only dev seeds <code>23</code> and <code>77</code> (never held-out seeds or the answer key). An interim held-out run on seeds <code>1001–1020</code> revealed deprecated pandas 1.x syntax, destructive nulling, and a non-idempotency bug in the rule-based baseline (88/180 idempotent because deduplication ran before numeric imputation).</p>
-        <p>Seeds <code>1001–1020</code> were archived as <em>interim, already seen</em>, and a fresh set of 20 held-out seeds (<code>2001–2020</code>, SHA-256 <code>188c823a…42c7910</code>) was frozen in commit <code>a259bde</code> before evaluating the fixed baseline and Prompt v2. Future work (not run for v1): investigating whether <code>gemini-3.6-flash</code> timeouts reflect a thinking model needing a longer timeout (unconfirmed hypothesis), and evaluating a future Prompt v3 (handling invalid dates without <code>try/except</code>) on new fresh seeds <code>3001–3020</code> frozen beforehand.</p></section>
-      <section className="panel"><h2>Prompt v2 (<code>pandas-clean-v2</code>)</h2>
+        <p>Seeds <code>1001–1020</code> were archived as <em>interim, already seen</em>, and a fresh set of 20 held-out seeds (<code>2001–2020</code>, SHA-256 <code>188c823a…42c7910</code>) was frozen in commit <code>a259bde</code> before evaluating the fixed baseline and Prompt v2. Future work (not run for v1): investigating whether <code>gemini-3.6-flash</code> timeouts reflect a thinking model needing a longer timeout (unconfirmed hypothesis), and evaluating a future Prompt v3 (handling invalid dates without <code>try/except</code>) on new fresh seeds <code>3001–3020</code> frozen beforehand.</p></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Prompt v2 (<code>pandas-clean-v2</code>)</h2>
         <p>Authored after observing Prompt v1 failures on dev seeds <code>23</code> and <code>77</code>. It specifies the exact Python 3.13.2 / pandas 2.3.3 / NumPy 2.2.5 runtime, AST sandbox rules, a generic pandas 2.x cheat sheet, the data dictionary (types, ranges, enums, canonical formats, keys, unit columns), and an 18-row corrupted dev sample — with no benchmark-specific corruption hints, no ledger, and no truth.</p>
         <details><summary>View exact <code>prompts/pandas-clean-v2.md</code> template</summary><pre><code>{`Write one plain Python function \`def clean(df):\` that returns a cleaned pandas DataFrame.
 
@@ -489,9 +489,9 @@ CLEANING RULES:
 - Check that values fit their column's valid domain, range, pattern, and canonical format (ISO \`YYYY-MM-DD\` for dates, ISO-8601 with offset preserved for timestamps).
 - Use the data dictionary's unit columns where present.
 - Do NOT replace unparseable or out-of-range values with NaN/None unless no repair is possible (nulls are not schema-valid).
-- Make \`clean(df)\` strictly idempotent: \`clean(clean(df)).equals(clean(df))\`.`}</code></pre></details></section>
-      <section className="panel"><h2>Runtime and sources</h2><p>Pyodide 0.29.4 runs Python 3.13.2 with pandas 2.3.3 and NumPy 2.2.5. The frontend uses Vite 8.4.0 and React 19.2.0. The same Python benchmark powers shipped examples and live runs.</p>
-        <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a></p></section>
+- Make \`clean(df)\` strictly idempotent: \`clean(clean(df)).equals(clean(df))\`.`}</code></pre></details></SpotlightCard>
+      <SpotlightCard as="section" className="panel"><h2>Runtime and sources</h2><p>Pyodide 0.29.4 runs Python 3.13.2 with pandas 2.3.3 and NumPy 2.2.5. The frontend uses Vite 8.4.0 and React 19.2.0. The same Python benchmark powers shipped examples and live runs.</p>
+        <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a></p></SpotlightCard>
     </div>
   </>;
 }
