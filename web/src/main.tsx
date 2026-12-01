@@ -2,12 +2,12 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, UIEvent } from "react";
 import {
-  agents, cellState, datasets, evalRowState, initial, labels, levels, percent,
+  agents, cellState, coveragePillClass, datasets, evalRowState, initial, labels, levels, percent,
   prepareDiff, readRoute, renderCell, replayKey, route, summarize, visibleDiffRows,
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run, Status, Summary } from "./model";
 import { useLive } from "./useLive";
-import { ChaosGridBackground } from "./bits";
+import { ChaosGridBackground, CountUp, handleSpotlightMove, SpotlightCard } from "./bits";
 import "./style.css";
 
 const nav: [Page, string][] = [["lab", "Lab"], ["leaderboard", "Leaderboard"], ["break", "Break It"], ["methodology", "Methodology"]];
@@ -40,35 +40,36 @@ function Home({ index }: { index?: ReplayIndex }) {
   return <>
     <section className="hero">
       <div className="hero-copy">
-        <h1>Clean data.<br /><em>Make a mess.</em><br />Measure the repair.</h1>
-        <p>Break synthetic datasets, replay cleaning attempts, and score every repair against the answer key.</p>
+        <span className="hero-label">IN-BROWSER BENCHMARK · PYODIDE 0.29.4</span>
+        <h1 className="blur-reveal">Clean data.<br /><em>Make a mess.</em><br />Measure the repair.</h1>
+        <p className="blur-reveal-delay">Inject deterministic, ledger-tracked chaos into synthetic tables, replay cleaning runs, and score every cell against the clean reference.</p>
         <div className="actions"><a className="button primary" href={route("lab")}>Open the lab</a>
           <button className="button secondary" onClick={roulette} disabled={!index}><span aria-hidden="true">⤨</span> Chaos Roulette</button></div>
       </div>
-      <aside className="hero-preview" aria-labelledby="preview-title">
+      <SpotlightCard as="aside" className="hero-preview" aria-labelledby="preview-title">
         <div className="preview-head"><div><Mark type="orders" /><span id="preview-title">Orders replay</span></div><span className="tag">Rough</span></div>
         <div className="preview-visual" aria-hidden="true">
-          <div className="preview-col-label"><span>Corrupted</span><span>After cleaning</span></div>
+          <div className="preview-col-label"><span>Corrupted input</span><span>Cleaned output</span></div>
           <div className="tiles">{Array.from({ length: 48 }, (_, i) => <i key={i} className={
             [1, 12, 19, 29, 41].includes(i) ? "tile-bad" : [6, 15, 23, 33, 45].includes(i) ? "tile-good" :
               [11, 30].includes(i) ? "tile-damage" : ""} />)}</div>
         </div>
         {sample && <div className="preview-stats">
-          <div><span>Cell repair F1</span><strong>{percent(sample.scores.repair_f1)}</strong></div>
-          <div><span>Restored cells</span><strong>{sample.scores.restored_cells.toLocaleString("en")}</strong></div>
-          <div><span>Damaged cells</span><strong>{sample.scores.damaged_cells.toLocaleString("en")}</strong></div>
+          <div><span>Cell Repair F1</span><strong><CountUp value={sample.scores.repair_f1} mode="percent" /></strong></div>
+          <div><span>Restored cells</span><strong><CountUp value={sample.scores.restored_cells} mode="integer" /></strong></div>
+          <div><span>Damaged cells</span><strong><CountUp value={sample.scores.damaged_cells} mode="integer" /></strong></div>
         </div>}
-        <a className="sub-link" href={route("lab")}>Inspect this replay</a>
-      </aside>
+        <a className="sub-link" href={route("lab")}>Inspect this replay →</a>
+      </SpotlightCard>
     </section>
     <section className="datasets" aria-labelledby="dataset-heading">
-      <div className="section-head"><div><h2 id="dataset-heading">Choose a dataset</h2><p>Each dataset has a clean reference and an exact ledger of injected changes.</p></div></div>
+      <div className="section-head"><div><h2 id="dataset-heading">Choose a dataset</h2><p>Each synthetic dataset has a clean reference table and an exact, reversible ledger of injected defects.</p></div></div>
       <div className="card-grid">{Object.entries(datasets).map(([key, item]) => {
         const rows = index?.runs.find((run) => run.config.dataset === key)?.cleanRows;
-        return <a className="dataset-card panel" key={key} href={route("lab", { ...initial, dataset: key as Dataset })}>
+        return <a className="dataset-card panel spotlight" key={key} href={route("lab", { ...initial, dataset: key as Dataset })} onMouseMove={handleSpotlightMove}>
           <div className="card-top"><Mark type={item.icon} /><span>{item.subject}</span></div>
           <h3>{item.name}</h3><p>{item.about}</p>
-          {rows && <span className="row-count">{rows.toLocaleString("en")} source rows</span>}
+          {rows && <span className="row-count">{rows.toLocaleString("en")} source rows →</span>}
         </a>;
       })}</div>
     </section>
@@ -76,8 +77,12 @@ function Home({ index }: { index?: ReplayIndex }) {
   </>;
 }
 
-function Heading({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="page-heading"><h1>{title}</h1><p>{children}</p></div>;
+function Heading({ eyebrow, title, children }: { eyebrow?: string; title: string; children: ReactNode }) {
+  return <div className="page-heading">
+    {eyebrow && <span className="page-eyebrow">{eyebrow}</span>}
+    <h1 className="blur-reveal">{title}</h1>
+    <p className="blur-reveal-delay">{children}</p>
+  </div>;
 }
 
 function Controls({ config, index, onChange, disabled }: {
@@ -143,10 +148,10 @@ function Scorecard({ run }: { run: Run }) {
   const { scores } = run;
   return <>
     <div className="score-grid">
-      <div className="panel score headline"><span>Cell repair F1</span><strong>{percent(scores.repair_f1)}</strong><small>Harmonic mean of precision and recall</small></div>
-      <div className="panel score"><span>Recovery rate</span><strong>{percent(scores.recovery_rate)}</strong><small>{scores.restored_cells} of {scores.injected_cells} cells repaired</small></div>
-      <div className="panel score"><span>Collateral damage</span><strong>{percent(scores.damage_rate)}</strong><small>{scores.damaged_cells} cells damaged</small></div>
-      <div className="panel score"><span>Net score</span><strong>{scores.net_score.toFixed(1)}</strong><small>100 × (recovery − damage)</small></div>
+      <SpotlightCard className="panel score headline"><span>Cell Repair F1</span><strong><CountUp value={scores.repair_f1} mode="percent" /></strong><small>Harmonic mean of precision and recall</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Recovery rate</span><strong><CountUp value={scores.recovery_rate} mode="percent" /></strong><small>{scores.restored_cells.toLocaleString("en")} of {scores.injected_cells.toLocaleString("en")} cells repaired</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Collateral damage</span><strong><CountUp value={scores.damage_rate} mode="percent" /></strong><small>{scores.damaged_cells.toLocaleString("en")} cells damaged</small></SpotlightCard>
+      <SpotlightCard className="panel score"><span>Net score</span><strong><CountUp value={scores.net_score} mode="decimal" /></strong><small>100 × (recovery − damage)</small></SpotlightCard>
     </div>
     <details className="panel metrics"><summary>Additional metrics</summary>
       <dl>
@@ -269,7 +274,7 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
     catch { setShare("Copy the URL from your address bar."); }
   }
   return <>
-    <Heading title="The Lab">Replay an example or run the cleaner on a fresh configuration.</Heading>
+    <Heading eyebrow="Interactive Sandbox" title="The Lab">Inspect a precomputed replay or run the cleaner live on any seed and corruption recipe in Pyodide.</Heading>
     <Controls config={config} index={index} onChange={change} disabled={live.busy} />
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions">
