@@ -81,6 +81,13 @@ export function evalRowState(row: Pick<EvalRow, "hasRecording" | "ok" | "agentFa
   return "ok";
 }
 
+export function coveragePillClass(status: string): string {
+  if (status === "clean") return "pill pill-clean";
+  if (status === "no recording") return "pill pill-none";
+  if (status.includes("failed") && !status.startsWith("infra_failed")) return "pill pill-fail";
+  return "pill pill-warn";
+}
+
 export function prepareDiff(run: Pick<Run, "statuses" | "injected" | "duplicates" | "dirty" | "cleaned">) {
   const status = new Map(run.statuses.map(([row, col, state]) => [keyOf(row, col), state]));
   const injected = new Set(run.injected.map(([row, col]) => keyOf(row, col)));
