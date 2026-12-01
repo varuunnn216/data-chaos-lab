@@ -1,6 +1,7 @@
 {
   "status": "Final v1 evaluation. LLM coverage is partial.",
   "caveat": "Free-tier models, one generation per cell. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.",
+  "baselineDisclosure": "The rule-based baseline was hand-written by the benchmark author with knowledge of the corruption types it must undo (for example the exact junk characters and mojibake patterns), so it is closer to an upper bound for hand-written rules. The LLM prompts deliberately contain no such hints, so this is not a like-for-like comparison.",
   "seeds": [
     2001,
     2002,
@@ -25,13 +26,14 @@
   ],
   "seedsSha256": "188c823aa91a18cdd89d98232b2a6784fc9dff99aa6b9249d3a7e894a42c7910",
   "uniqueCasesTotal": 180,
-  "totalTrials": 960,
+  "totalTrials": 1140,
   "rows": [
     {
       "id": "oracle",
       "label": "Oracle",
       "promptVersion": "deterministic",
-      "coveredDatasets": null,
+      "coveredDatasets": "orders, sensors, catalog",
+      "note": null,
       "hasRecording": true,
       "trials": 180,
       "uniqueCases": 180,
@@ -57,9 +59,10 @@
     },
     {
       "id": "baseline",
-      "label": "Rule-based cleaner (fixed)",
+      "label": "Rule-based baseline (author-written)",
       "promptVersion": "deterministic",
-      "coveredDatasets": null,
+      "coveredDatasets": "orders, sensors, catalog",
+      "note": null,
       "hasRecording": true,
       "trials": 180,
       "uniqueCases": 180,
@@ -84,10 +87,40 @@
       "idempotent": "180/180"
     },
     {
+      "id": "generic_baseline",
+      "label": "Generic baseline (schema-only)",
+      "promptVersion": "deterministic",
+      "coveredDatasets": "orders, sensors, catalog",
+      "note": "added after the main evaluation; not tuned on any seed",
+      "hasRecording": true,
+      "trials": 180,
+      "uniqueCases": 180,
+      "ok": 180,
+      "agentFailures": 0,
+      "infraFailures": 0,
+      "f1": {
+        "mean": 0.24967753943167498,
+        "min": 0.15827338129496402,
+        "max": 0.325
+      },
+      "recovery": {
+        "mean": 0.19372990628346184,
+        "min": 0.11859838274932614,
+        "max": 0.24528301886792453
+      },
+      "damage": {
+        "mean": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "idempotent": "30/180"
+    },
+    {
       "id": "noop",
       "label": "No-op",
       "promptVersion": "deterministic",
-      "coveredDatasets": null,
+      "coveredDatasets": "orders, sensors, catalog",
+      "note": null,
       "hasRecording": true,
       "trials": 180,
       "uniqueCases": 180,
@@ -116,6 +149,7 @@
       "label": "Groq gpt-oss-20b",
       "promptVersion": "pandas-clean-v2",
       "coveredDatasets": "sensors, catalog",
+      "note": null,
       "hasRecording": true,
       "trials": 120,
       "uniqueCases": 120,
@@ -144,6 +178,7 @@
       "label": "Gemini 3.1 Flash Lite",
       "promptVersion": "pandas-clean-v2",
       "coveredDatasets": "sensors",
+      "note": null,
       "hasRecording": true,
       "trials": 60,
       "uniqueCases": 60,
@@ -159,7 +194,8 @@
       "id": "gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]",
       "label": "Gemini 3.6 Flash",
       "promptVersion": "pandas-clean-v2",
-      "coveredDatasets": null,
+      "coveredDatasets": "orders, sensors, catalog",
+      "note": "attempted, failed: infrastructure",
       "hasRecording": false,
       "trials": 0,
       "uniqueCases": 0,
@@ -176,6 +212,7 @@
       "label": "Gemini 3.1 Flash Lite",
       "promptVersion": "pandas-clean-v1",
       "coveredDatasets": "orders, sensors, catalog",
+      "note": null,
       "hasRecording": true,
       "trials": 180,
       "uniqueCases": 180,
@@ -204,6 +241,7 @@
       "label": "Groq gpt-oss-20b",
       "promptVersion": "pandas-clean-v1",
       "coveredDatasets": "orders",
+      "note": null,
       "hasRecording": true,
       "trials": 60,
       "uniqueCases": 60,
@@ -248,9 +286,9 @@
       "model": "gemini/gemini-3.6-flash",
       "promptVersion": "pandas-clean-v2",
       "datasets": {
-        "orders": "infra_failed",
-        "sensors": "infra_failed",
-        "catalog": "infra_failed"
+        "orders": "attempted, failed: infrastructure",
+        "sensors": "attempted, failed: infrastructure",
+        "catalog": "attempted, failed: infrastructure"
       }
     },
     {
