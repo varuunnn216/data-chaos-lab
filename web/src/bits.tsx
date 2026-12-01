@@ -1,4 +1,69 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+
+export function formatCountValue(value: number, mode: "percent" | "integer" | "decimal"): string {
+  if (mode === "percent") return `${(value * 100).toFixed(1)}%`;
+  if (mode === "integer") return Math.round(value).toLocaleString("en");
+  return value.toFixed(1);
+}
+
+/**
+ * React Bits "CountUp"-inspired eased numeric counter.
+ * Respects prefers-reduced-motion and snaps cleanly to the final value.
+ */
+export function CountUp({ value, mode }: { value: number; mode: "percent" | "integer" | "decimal" }) {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const reduced = typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+    if (reduced || typeof requestAnimationFrame !== "function") {
+      setDisplay(value);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const duration = 520;
+    const from = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(from + (value - from) * eased);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  return <>{formatCountValue(display, mode)}</>;
+}
+
+/**
+ * React Bits "SpotlightCard"-inspired cursor-tracking radial highlight.
+ */
+export function handleSpotlightMove(event: ReactMouseEvent<HTMLElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
+}
+
+export function SpotlightCard({
+  as = "div",
+  className = "",
+  children,
+  ...rest
+}: {
+  as?: "div" | "aside" | "section";
+  className?: string;
+  children: ReactNode;
+  "aria-labelledby"?: string;
+}) {
+  const Tag = as;
+  return (
+    <Tag className={`spotlight ${className}`.trim()} onMouseMove={handleSpotlightMove} {...rest}>
+      {children}
+    </Tag>
+  );
+}
 
 /**
  * React Bits "Squares"-inspired subtle animated grid background tailored to
