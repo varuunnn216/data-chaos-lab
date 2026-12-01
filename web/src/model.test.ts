@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  cellState, evalRowState, initial, keyOf, labels, percent, prepareDiff, readRoute,
+  cellState, coveragePillClass, evalRowState, initial, keyOf, labels, percent, prepareDiff, readRoute,
   renderCell, replayKey, route, sanitizeWorkerError, summarize, visibleDiffRows,
 } from "./model";
+import { formatCountValue } from "./bits";
 import type { Config, Kind, Run, Summary } from "./model";
 
 describe("share routes", () => {
@@ -209,5 +210,22 @@ describe("held-out leaderboard row states", () => {
 
   it("reports 'ok' when at least one evaluated trial succeeded", () => {
     expect(evalRowState({ hasRecording: true, ok: 120, agentFailures: 0 })).toBe("ok");
+  });
+
+  it("maps coverage statuses to distinct semantic pill classes", () => {
+    expect(coveragePillClass("clean")).toBe("pill pill-clean");
+    expect(coveragePillClass("no recording")).toBe("pill pill-none");
+    expect(coveragePillClass("failed")).toBe("pill pill-fail");
+    expect(coveragePillClass("failed / paused_budget")).toBe("pill pill-fail");
+    expect(coveragePillClass("infra_failed")).toBe("pill pill-warn");
+    expect(coveragePillClass("paused_budget")).toBe("pill pill-warn");
+  });
+});
+
+describe("animated counter formatting", () => {
+  it("formats percent, integer, and decimal values consistently", () => {
+    expect(formatCountValue(0.3464, "percent")).toBe("34.6%");
+    expect(formatCountValue(1234.6, "integer")).toBe("1,235");
+    expect(formatCountValue(28.44, "decimal")).toBe("28.4");
   });
 });
