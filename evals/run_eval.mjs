@@ -14,12 +14,16 @@ function parseArgs(argv) {
     seeds: null,
     out: "evals/results/interim.json",
     label: "INTERIM",
+    onlyAgent: null,
+    mergeInto: null,
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--seeds-file") opts.seedsFile = argv[++i];
     else if (argv[i] === "--seeds") opts.seeds = argv[++i].split(",").map(Number);
     else if (argv[i] === "--out") opts.out = argv[++i];
     else if (argv[i] === "--label") opts.label = argv[++i];
+    else if (argv[i] === "--only-agent") opts.onlyAgent = argv[++i];
+    else if (argv[i] === "--merge-into") opts.mergeInto = argv[++i];
   }
   return opts;
 }
@@ -125,7 +129,7 @@ window.runCase = async (payload, sources) => {
 </script>`),
 );
 
-const pyModules = ["__init__", "datasets", "ledger", "chaos", "scoring", "baseline", "validator", "runner"];
+const pyModules = ["__init__", "datasets", "ledger", "chaos", "scoring", "baseline", "generic_baseline", "validator", "runner"];
 const sources = Object.fromEntries(
   await Promise.all(
     pyModules.map(async (name) => [name, await readFile(resolve(root, `python/chaoslab/${name}.py`), "utf8")]),
@@ -188,12 +192,15 @@ try {
       await freshPage();
       casesSinceRecycle = 0;
     }
-    const baseAgents = [
-      { id: "oracle", kind: "oracle" },
-      { id: "noop", kind: "noop" },
-      { id: "baseline", kind: "baseline" },
-      ...recordingsByDataset[dataset],
-    ];
+    const baseAgents = opts.onlyAgent
+      ? [{ id: opts.onlyAgent, kind: opts.onlyAgent }]
+      : [
+          { id: "oracle", kind: "oracle" },
+          { id: "noop", kind: "noop" },
+          { id: "baseline", kind: "baseline" },
+          { id: "generic_baseline", kind: "generic_baseline" },
+          ...recordingsByDataset[dataset],
+        ];
     for (const seed of seeds) {
       for (const level of levels) {
         // Recycle worker every 15 cases on large datasets to stay well within 8 GiB RAM
@@ -274,10 +281,19 @@ try {
     trials: allTrials,
   };
 
-  const outPath = resolve(root, opts.out);
-  await mkdir(dirname(outPath), { recursive: true });
-  await writeFile(outPath, JSON.stringify(out, null, 2) + "\n");
-  console.log(`Wrote ${opts.out} (${allTrials.length} trials across ${out.uniqueCasesTotal} unique cases)`);
+  if (opts.mergeInto) {
+    const targetPath = resolve(root, opts.mergeInto);
+    const existing = JSON.parse(await readFile(targetPath, "utf8"));
+    const kept = existing.trials.filter((t) => t.agent !== opts.onlyAgent);
+    existing.trials = [...kept, ...allTrials];
+    await writeFile(targetPath, JSON.stringify(existing, null, 2) + "\n");
+    console.log(`Merged ${allTrials.length} trials for ${opts.onlyAgent} into ${opts.mergeInto} (total ${existing.trials.length} trials)`);
+  } else {
+    const outPath = resolve(root, opts.out);
+    await mkdir(dirname(outPath), { recursive: true });
+    await writeFile(outPath, JSON.stringify(out, null, 2) + "\n");
+    console.log(`Wrote ${opts.out} (${allTrials.length} trials across ${out.uniqueCasesTotal} unique cases)`);
+  }
 } finally {
   await browser?.close();
   server.close();
