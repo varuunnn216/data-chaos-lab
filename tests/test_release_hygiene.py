@@ -29,9 +29,11 @@ def test_no_private_paths_or_budget_tracked():
     assert "recorder/.budget.json" not in tracked
     assert not any(path.startswith("spike/assets/") for path in tracked)
     assert not any(path.endswith(".env") for path in tracked)
+    forbidden_local = "".join(["/", "Users", "/"])
+    forbidden_session = "".join(["files-", "pasted-", "by-the-user"])
     for rel in tracked:
         if rel.endswith((".png", ".json")):
             continue
         text = (ROOT / rel).read_text(encoding="utf-8", errors="ignore")
-        assert "/Users/" not in text, f"Local absolute path found in {rel}"
-        assert "files-pasted-by-the-user" not in text, f"Private session path found in {rel}"
+        assert forbidden_local not in text, f"Local absolute path found in {rel}"
+        assert forbidden_session not in text, f"Private session path found in {rel}"
