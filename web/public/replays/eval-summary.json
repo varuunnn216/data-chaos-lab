@@ -91,7 +91,7 @@
       "label": "Generic baseline (schema-only)",
       "promptVersion": "deterministic",
       "coveredDatasets": "orders, sensors, catalog",
-      "note": "added after the main evaluation; not tuned on any seed",
+      "note": "added after the main evaluation; not tuned on any seed; known limitation: idempotent in 30/180 cases (v1.1 fix planned for fresh seeds 3001–3020)",
       "hasRecording": true,
       "trials": 180,
       "uniqueCases": 180,

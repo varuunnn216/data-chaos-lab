@@ -197,9 +197,11 @@ All 4 clean Prompt v1 recordings (`devSeed = 23`, pass 1) evaluated on the same 
 - **Partial LLM coverage**: Free-tier models, one generation per cell, under strict daily caps (18/day shared). Recordings are frozen for v1.
 - **No like-for-like v1 vs. v2 comparison**: Because different models and datasets succeeded or failed under v1 and v2, no like-for-like comparison between prompt v1 and v2 is possible.
 - **Synthetic corruptions**: All datasets and corruption recipes are synthetic (`chaoslab`) and do not represent arbitrary production schemas.
+- **Generic baseline idempotency (known limitation)**: `generic_baseline` is idempotent in only `30/180` fresh-seed trials (left untuned and unchanged for v1; scheduled for v1.1 fix and re-evaluation on new frozen seeds `3001–3020`).
 - **Single-pass variance not measured**: Only one generation per `(model, promptVersion, dataset)` cell was evaluated.
 
 ### Future Work (Not Run for v1)
+- **`generic_baseline` idempotency fix (v1.1)**: Fix `generic_baseline`'s `30/180` idempotency limitation and re-evaluate it on a **new** fresh seed set `3001–3020` frozen beforehand.
 - **`gemini-3.6-flash` timeouts (unconfirmed hypothesis)**: All 3 `gemini-3.6-flash` v2 recordings hit `transport_error` (45 s timeout) or HTTP 503; an unconfirmed hypothesis is that a thinking model requires a longer request timeout.
 - **Prompt v3 on fresh seeds `3001–3020`**: A future Prompt v3 with explicit guidance on handling invalid dates without `try/except` exceptions should be evaluated on a **new** fresh seed set `3001–3020` frozen beforehand.
 - **Local Ollama adapter**: Kept in `recorder/provider.py` (disabled by default) for higher-RAM machines.
