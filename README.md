@@ -86,11 +86,23 @@ All numbers below are traced directly to [`evals/results/latest.json`](evals/res
 - **Not real-world production data**: All tables and corruptions are synthetic (`chaoslab`) with known schemas and fixed unit conversions.
 - **Not multi-turn agentic cleaning**: Each cleaner is a single-shot (plus up to 2 AST-syntax repair rounds) pure `clean(df)` function running inside a restricted AST subset without `try/except`, external libraries, or iterative execution feedback.
 
-## Future Work (Not Run for v1)
+## Future Work (v1.1 — Not Run for v1)
 
+- **`generic_baseline` idempotency fix (known limitation)**: In v1, `generic_baseline` is idempotent in only `30/180` fresh-seed cases (left untuned and unchanged for v1). Planned for v1.1: fix idempotency and re-evaluate on a **new** frozen seed set `3001–3020`.
 - **`gemini-3.6-flash` timeouts (unconfirmed hypothesis)**: All 3 `gemini-3.6-flash` v2 recordings hit 45 s transport timeouts or HTTP 503; an unconfirmed hypothesis is that a thinking model needs a longer request timeout.
-- **Prompt v3 on fresh frozen seeds `3001–3020`**: A future Prompt v3 with explicit guidance on handling invalid dates without `try/except` exceptions, evaluated on a brand-new frozen seed set `3001–3020`.
+- **Prompt v3 on fresh frozen seeds `3001–3020`**: A future Prompt v3 with explicit guidance on handling invalid dates without `try/except` exceptions, evaluated on the same brand-new frozen seed set `3001–3020`.
 - **Local Ollama adapter**: Kept in [`recorder/provider.py`](recorder/provider.py) (`DISABLED_PROVIDERS = frozenset({"ollama"})`) for machines with >8 GiB RAM.
+
+## Vercel Deployment Settings (Hobby / Git-Triggered)
+
+Configure the Vercel project using [`vercel.json`](vercel.json) directly (do **not** override commands in the Vercel dashboard):
+
+- **Root Directory**: Repository root (`.` / leave blank)
+- **Framework Preset**: `Vite` (declared in `vercel.json`)
+- **Install Command**: *No override* — `vercel.json` runs `npm ci --prefix web --legacy-peer-deps --ignore-scripts`
+- **Build Command**: *No override* — `vercel.json` runs `python3 web/scripts/prepare_assets.py && npm run build --prefix web`
+- **Output Directory**: `web/dist` (declared in `vercel.json`)
+- **Node & Python versions**: `vercel.json` does not pin an override; Vercel's default Node (`22.x`/`24.x`, matching CI Node `24.22.3` in `.github/workflows/checks.yml`) and built-in `python3` (stdlib only — zero pip installs required) work out of the box.
 
 ## Local Development & Verification
 
@@ -98,7 +110,7 @@ All numbers below are traced directly to [`evals/results/latest.json`](evals/res
 # Python tests (locked environment)
 PYTHONPATH=python .venv/bin/python -m pytest -q
 
-# Web lint, unit tests (27 Vitest tests), build, and E2E
+# Web lint, unit tests (29 Vitest tests), build, and E2E
 npm run lint --prefix web
 npm run test --prefix web
 python3 web/scripts/prepare_assets.py && npm run build --prefix web
@@ -106,5 +118,6 @@ npm run test:e2e --prefix web
 ```
 
 ## Licenses & Notices
-- Pyodide `0.29.4` (unmodified runtime files): MPL-2.0 — see [`web/public/notices/Pyodide-LICENSE.txt`](web/public/notices/Pyodide-LICENSE.txt) and [`SOURCES.txt`](web/public/notices/SOURCES.txt).
-- Python `3.13.2` (PSF), pandas `2.3.3` & NumPy `2.2.5` (BSD-3-Clause), Groq SDK `1.7.0` (Apache-2.0), Vite `8.4.0` / React `19.2.0` / Vitest `4.1.12` (MIT), TypeScript `6.0.3` / Playwright Core `1.58.2` (Apache-2.0).
+- **Data Chaos Lab source code**: MIT License — see [`LICENSE`](LICENSE).
+- **Pyodide `0.29.4` (unmodified runtime files)**: MPL-2.0 — see [`web/public/notices/Pyodide-LICENSE.txt`](web/public/notices/Pyodide-LICENSE.txt) and [`SOURCES.txt`](web/public/notices/SOURCES.txt).
+- **Other dependencies**: Python `3.13.2` (PSF), pandas `2.3.3` & NumPy `2.2.5` (BSD-3-Clause), Groq SDK `1.7.0` (Apache-2.0), Vite `8.4.0` / React `19.2.0` / Vitest `4.1.12` (MIT), TypeScript `6.0.3` / Playwright Core `1.58.2` (Apache-2.0).
