@@ -27,7 +27,7 @@ async function boot(sources) {
 import gc, json, sys, numpy, pandas
 sys.path.insert(0, "/lib")
 from time import perf_counter
-from chaoslab import baseline
+from chaoslab import baseline, generic_baseline
 from chaoslab.chaos import PRESETS, corrupt
 from chaoslab.datasets import SCHEMAS, generate
 from chaoslab.scoring import no_op, oracle, score
@@ -55,6 +55,8 @@ def _run_case(payload_json):
                 fn = no_op
             elif kind == "baseline":
                 fn = lambda frame: baseline.clean(frame, dataset)
+            elif kind == "generic_baseline":
+                fn = lambda frame: generic_baseline.clean(frame, dataset)
             elif kind == "recorded":
                 slug = spec["slug"]
                 if slug not in _CLEANER_CACHE:

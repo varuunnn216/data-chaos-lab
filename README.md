@@ -37,7 +37,9 @@ Measured in Chrome `158.0.8127.37` on Apple A18 Pro (8 GiB RAM, 4× CPU throttle
 
 ## Final v1 evaluation. LLM coverage is partial.
 
-All numbers below are traced directly to [`evals/results/latest.json`](evals/results/latest.json) and rendered in [`evals/results/latest.md`](evals/results/latest.md) (**960 trials** across **180 unique fresh cases** = 20 frozen seeds `2001–2020` × 3 datasets × 3 presets; executed inside headless Chrome `149.0.7827.55` + Pyodide `0.29.4`, 0 sandbox infra failures). Free-tier models, one generation per cell; recordings are frozen for v1. **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.**
+All numbers below are traced directly to [`evals/results/latest.json`](evals/results/latest.json) and rendered in [`evals/results/latest.md`](evals/results/latest.md) (**1,140 trials** across **180 unique fresh cases** = 20 frozen seeds `2001–2020` × 3 datasets × 3 presets; executed inside headless Chrome `149.0.7827.55` + Pyodide `0.29.4`, 0 sandbox infra failures). Free-tier models, one generation per cell; recordings are frozen for v1. **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.**
+
+> **Baseline disclosure**: The rule-based baseline was hand-written by the benchmark author with knowledge of the corruption types it must undo (for example the exact junk characters and mojibake patterns), so it is closer to an upper bound for hand-written rules. The LLM prompts deliberately contain no such hints, so this is not a like-for-like comparison.
 
 ### Recording Coverage Matrix (Model × Dataset × Prompt Version)
 
@@ -46,7 +48,7 @@ All numbers below are traced directly to [`evals/results/latest.json`](evals/res
 | `gemini/gemini-3.1-flash-lite` | `pandas-clean-v1` | `clean` | `clean` | `clean` |
 | `groq/openai/gpt-oss-20b` | `pandas-clean-v1` | `clean` | `no recording` | `no recording` |
 | `gemini/gemini-3.1-flash-lite` | `pandas-clean-v2` | `failed` | `clean` | `paused_budget` |
-| `gemini/gemini-3.6-flash` | `pandas-clean-v2` | `infra_failed` | `infra_failed` | `infra_failed` |
+| `gemini/gemini-3.6-flash` | `pandas-clean-v2` | `attempted, failed: infrastructure` | `attempted, failed: infrastructure` | `attempted, failed: infrastructure` |
 | `groq/openai/gpt-oss-20b` | `pandas-clean-v2` | `failed / paused_budget` | `clean` | `clean` |
 
 ### Fresh Held-Out Results (`2001–2020`)
@@ -54,11 +56,12 @@ All numbers below are traced directly to [`evals/results/latest.json`](evals/res
 | Agent | Trials (Unique Cases) | OK | Agent Fail | Infra Fail | Repair F1 (mean, min–max) | Recovery | Collateral Damage | Idempotent |
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- | ---: |
 | `oracle` | 180 (180) | 180 | 0 | 0 | `1.0000 (1.0000–1.0000)` | `100.00%` | `0.00%` | 180/180 |
-| `baseline` (fixed) | 180 (180) | 180 | 0 | 0 | `0.3464 (0.2798–0.4340)` | `28.40%` | `0.00%` | 180/180 |
+| `baseline` *(author-written, fixed)* | 180 (180) | 180 | 0 | 0 | `0.3464 (0.2798–0.4340)` | `28.40%` | `0.00%` | 180/180 |
+| `generic_baseline` *(schema-only; added after the main evaluation; not tuned on any seed)* | 180 (180) | 180 | 0 | 0 | `0.2497 (0.1583–0.3250)` | `19.37%` | `0.00%` | 30/180 |
 | `noop` | 180 (180) | 180 | 0 | 0 | `0.0000 (0.0000–0.0000)` | `0.00%` | `0.00%` | 180/180 |
 | `groq/openai/gpt-oss-20b` (`v2`, `sensors`, `catalog`) | 120 (120) | 120 | 0 | 0 | `0.0140 (0.0000–0.0552)` | `2.08%` | `0.03%` | 104/120 |
 | `gemini/gemini-3.1-flash-lite` (`v2`, `sensors`) | 60 (60) | 0 | 60 | 0 | — *(`DateParseError` on `2024-02-31`)* | — | — | — |
-| `gemini/gemini-3.6-flash` (`v2`) | 0 (0) | 0 | 0 | 6 rec | `no recording` | — | — | — |
+| `gemini/gemini-3.6-flash` (`v2`) | 0 (0) | 0 | 0 | 6 rec | `attempted, failed: infrastructure` | — | — | — |
 | `gemini/gemini-3.1-flash-lite` (`v1`, appendix) | 180 (180) | 180 | 0 | 0 | `0.0895 (0.0000–0.3505)` | `7.88%` | `0.75%` | 120/180 |
 | `groq/openai/gpt-oss-20b` (`v1`, appendix, `orders`) | 60 (60) | 0 | 60 | 0 | — *(`ValueError`: pandas 1.x `inclusive=True`)* | — | — | — |
 

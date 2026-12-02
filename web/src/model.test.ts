@@ -218,6 +218,7 @@ describe("held-out leaderboard row states", () => {
     expect(coveragePillClass("failed")).toBe("pill pill-fail");
     expect(coveragePillClass("failed / paused_budget")).toBe("pill pill-fail");
     expect(coveragePillClass("infra_failed")).toBe("pill pill-warn");
+    expect(coveragePillClass("attempted, failed: infrastructure")).toBe("pill pill-warn");
     expect(coveragePillClass("paused_budget")).toBe("pill pill-warn");
   });
 });

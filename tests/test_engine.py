@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from chaoslab import baseline
+from chaoslab import baseline, generic_baseline
 from chaoslab.chaos import KINDS, PRESETS, corrupt
 from chaoslab.datasets import SCHEMAS, generate
 from chaoslab.ledger import replay
@@ -86,3 +86,13 @@ def test_baseline_is_idempotent(name, seed):
     once = baseline.clean(dirty, name)
     twice = baseline.clean(once, name)
     pd.testing.assert_frame_equal(once, twice)
+
+
+@pytest.mark.parametrize("name", SCHEMAS)
+def test_generic_baseline_runs_on_schema_alone(name):
+    schema = SCHEMAS[name]
+    dirty, _ = corrupt(generate(name, 0), schema, 0, PRESETS["rough"])
+    cleaned = generic_baseline.clean(dirty, name)
+    assert isinstance(cleaned, pd.DataFrame)
+    assert cleaned.index.is_unique
+    assert list(cleaned.columns) == list(dirty.columns)

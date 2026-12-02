@@ -11,8 +11,10 @@
 - **Fresh frozen held-out seeds (20)**: `2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020` (disjoint from dev seeds `23`, `77`, unit-test seed `0`, and interim seeds `1001–1020`)
 - **Datasets (3)**: `orders, sensors, catalog` (orders: 1,000 rows; sensors: 2,000 rows; catalog: 600 rows)
 - **Chaos presets (3)**: `calm, rough, brutal` → **180 unique cases** (60 per dataset)
-- **Total trials executed in sandbox**: **960**
+- **Total trials executed in sandbox**: **1140**
 - **Baseline version**: Fixed `baseline.clean` (idempotency bug diagnosed on dev seeds `23`/`77` and fixed prior to running on `2001–2020`; old baseline results remain in `evals/results/interim.md`).
+- **Baseline disclosure**: The rule-based baseline was hand-written by the benchmark author with knowledge of the corruption types it must undo (for example the exact junk characters and mojibake patterns), so it is closer to an upper bound for hand-written rules. The LLM prompts deliberately contain no such hints, so this is not a like-for-like comparison.
+- **Generic baseline**: `generic_baseline.clean` (schema-only; added after the main evaluation; not tuned on any seed).
 
 ## 2. Recording Coverage Matrix (Model × Dataset × Prompt Version)
 
@@ -23,7 +25,7 @@ Free-tier models, one generation per cell (`devSeed = 23`). Recordings are froze
 | `gemini/gemini-3.1-flash-lite` | `pandas-clean-v1` | `clean` | `clean` | `clean` |
 | `groq/openai/gpt-oss-20b` | `pandas-clean-v1` | `clean` | `no recording` | `no recording` |
 | `gemini/gemini-3.1-flash-lite` | `pandas-clean-v2` | `failed` | `clean` | `paused_budget` |
-| `gemini/gemini-3.6-flash` | `pandas-clean-v2` | `infra_failed` | `infra_failed` | `infra_failed` |
+| `gemini/gemini-3.6-flash` | `pandas-clean-v2` | `attempted, failed: infrastructure` | `attempted, failed: infrastructure` | `attempted, failed: infrastructure` |
 | `groq/openai/gpt-oss-20b` | `pandas-clean-v2` | `paused_budget / failed` | `clean` | `clean` |
 
 ### Full Prompt v2 (`pandas-clean-v2`) Recording Manifest Ledger
@@ -49,10 +51,11 @@ Values show **mean (min–max)** across completed (`status == ok`) trials. Agent
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | `oracle` | 180 (180) | 180 | 0 | 0 | 1.0000 (1.0000–1.0000) | 100.00% (100.00%–100.00%) | 0.00% (0.00%–0.00%) | 100.00% / 100.00% | 100.00% | 180/180 | 180/180 | 45.2 |
 | `baseline` | 180 (180) | 180 | 0 | 0 | 0.3464 (0.2798–0.4340) | 28.40% (22.70%–34.85%) | 0.00% (0.00%–0.00%) | 100.00% / 64.30% | 98.51% | 3/180 | 180/180 | 43.6 |
+| `generic_baseline` | 180 (180) | 180 | 0 | 0 | 0.2497 (0.1583–0.3250) | 19.37% (11.86%–24.53%) | 0.00% (0.00%–0.00%) | 100.00% / 24.93% | 97.92% | 0/180 | 30/180 | 28.9 |
 | `noop` | 180 (180) | 180 | 0 | 0 | 0.0000 (0.0000–0.0000) | 0.00% (0.00%–0.00%) | 0.00% (0.00%–0.00%) | — / 0.00% | 93.66% | 0/180 | 180/180 | 0.3 |
 | `gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]` | 60 (60) | 0 | 60 | 0 | — | — | — | — / — | — | — | — | — |
 | `groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]` | 120 (120) | 120 | 0 | 0 | 0.0140 (0.0000–0.0552) | 2.08% (0.00%–9.89%) | 0.03% (0.00%–0.23%) | 100.00% / 12.55% | 89.37% | 0/120 | 104/120 | 6.6 |
-| `gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 0 | 6 rec | `no recording` | — | — | — / — | — | — | — | — |
+| `gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 0 | 6 rec | `attempted, failed: infrastructure` | — | — | — / — | — | — | — | — |
 
 ### Per-Dataset Breakdown (Core & Prompt v2 Agents, Fresh Seeds 2001–2020)
 
@@ -60,14 +63,17 @@ Values show **mean (min–max)** across completed (`status == ok`) trials. Agent
 | --- | --- | ---: | ---: | ---: | --- | --- | --- | ---: |
 | `orders` | `oracle` | 60 | 60 | 0 | 1.0000 (1.0000–1.0000) | 100.00% (100.00%–100.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `orders` | `baseline` | 60 | 60 | 0 | 0.3300 (0.2798–0.3729) | 28.37% (24.35%–33.16%) | 0.00% (0.00%–0.00%) | 60/60 |
+| `orders` | `generic_baseline` | 60 | 60 | 0 | 0.2600 (0.2102–0.3250) | 19.97% (15.58%–24.53%) | 0.00% (0.00%–0.00%) | 15/60 |
 | `orders` | `noop` | 60 | 60 | 0 | 0.0000 (0.0000–0.0000) | 0.00% (0.00%–0.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `sensors` | `oracle` | 60 | 60 | 0 | 1.0000 (1.0000–1.0000) | 100.00% (100.00%–100.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `sensors` | `baseline` | 60 | 60 | 0 | 0.3487 (0.3053–0.3835) | 27.93% (23.99%–30.98%) | 0.00% (0.00%–0.00%) | 60/60 |
+| `sensors` | `generic_baseline` | 60 | 60 | 0 | 0.2432 (0.1583–0.2747) | 18.94% (11.86%–21.44%) | 0.00% (0.00%–0.00%) | 2/60 |
 | `sensors` | `noop` | 60 | 60 | 0 | 0.0000 (0.0000–0.0000) | 0.00% (0.00%–0.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `sensors` | `gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]` | 60 | 0 | 60 | — | — | — | 0/0 |
 | `sensors` | `groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]` | 60 | 60 | 0 | 0.0000 (0.0000–0.0000) | 0.00% (0.00%–0.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `catalog` | `oracle` | 60 | 60 | 0 | 1.0000 (1.0000–1.0000) | 100.00% (100.00%–100.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `catalog` | `baseline` | 60 | 60 | 0 | 0.3606 (0.2915–0.4340) | 28.90% (22.70%–34.85%) | 0.00% (0.00%–0.00%) | 60/60 |
+| `catalog` | `generic_baseline` | 60 | 60 | 0 | 0.2458 (0.1840–0.3000) | 19.22% (13.89%–23.48%) | 0.00% (0.00%–0.00%) | 13/60 |
 | `catalog` | `noop` | 60 | 60 | 0 | 0.0000 (0.0000–0.0000) | 0.00% (0.00%–0.00%) | 0.00% (0.00%–0.00%) | 60/60 |
 | `catalog` | `groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]` | 60 | 60 | 0 | 0.0279 (0.0072–0.0552) | 4.16% (2.44%–9.89%) | 0.06% (0.00%–0.23%) | 44/60 |
 
@@ -87,6 +93,21 @@ Values show **mean (min–max)** across completed (`status == ok`) trials. Agent
 | `numeric_outlier` | 18903 | 100 | 0.53% | 0.00% |
 | `swap` | 34808 | 0 | 0.00% | 0.00% |
 | `text_junk` | 22673 | 21801 | 96.15% | 0.00% |
+
+### `generic_baseline` (180 completed trials)
+
+| Corruption Type | Injected Cells | Restored Cells | Recovery Rate | Affected-Row Damage Rate |
+| --- | ---: | ---: | ---: | ---: |
+| `category_typo` | 21572 | 9699 | 44.96% | 0.00% |
+| `date_format` | 21049 | 13664 | 64.92% | 0.00% |
+| `exact_duplicate` | 0 | 0 | — (row-level) | 0.00% |
+| `invalid` | 15089 | 60 | 0.40% | 0.00% |
+| `missing` | 29168 | 3080 | 10.56% | 0.00% |
+| `mixed_units` | 50874 | 6410 | 12.60% | 0.00% |
+| `near_duplicate` | 0 | 0 | — (row-level) | 0.00% |
+| `numeric_outlier` | 18903 | 100 | 0.53% | 0.00% |
+| `swap` | 34808 | 84 | 0.24% | 0.00% |
+| `text_junk` | 22673 | 7136 | 31.47% | 0.00% |
 
 ### `gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]` — No completed trials
 
@@ -124,6 +145,8 @@ Values show **mean (min–max)** across completed (`status == ok`) trials. Agent
 
 ## 5. Hall of Shame — Failure Categories & 10 Worst Trials
 
+Excludes `oracle` and `noop`. Categories report exact counts from the frozen recordings and fresh-seed trials.
+
 ### Failure Categories (Exact Counts Across Recordings & Fresh-Seed Trials)
 
 | Category | Recordings | Observed Count | Summary |
@@ -135,7 +158,7 @@ Values show **mean (min–max)** across completed (`status == ok`) trials. Agent
 | **Near-no-op cleaners (valid code, F1 ≈ 0)** | 2 | 120/120 trials OK (mean F1 0.0000 on sensors, 0.0279 on catalog) | `groq/openai/gpt-oss-20b` (v2, `sensors` `97a9214b19adbbbe` and `catalog` `81a5fba3eee13d56`): executed cleanly with near-zero damage (0.00%–0.06%) but repaired very few corrupted cells. |
 | **Transport timeouts** | 5 | 7 transport_error attempts across 5 recordings | 3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s). |
 
-### 10 Worst Individual Trials (Excluding `noop`)
+### 10 Worst Individual Trials (Excluding `oracle` and `noop`)
 
 | # | Agent | Dataset | Seed | Preset | Status | Repair F1 | Damage | One-Line Cause |
 | ---: | --- | --- | ---: | --- | --- | ---: | ---: | --- |

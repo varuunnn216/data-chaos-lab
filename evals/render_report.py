@@ -135,12 +135,19 @@ def main():
     for t in trials:
         by_agent[t["agent"]].append(t)
 
-    core_agents = ["oracle", "baseline", "noop"]
+    core_agents = ["oracle", "baseline", "generic_baseline", "noop"]
     v2_agents = sorted(a for a in by_agent if "[pandas-clean-v2," in a)
     v1_agents = sorted(a for a in by_agent if "[pandas-clean-v1," in a or (a not in core_agents and a not in v2_agents))
 
+    baseline_disclosure = (
+        "The rule-based baseline was hand-written by the benchmark author with knowledge of the corruption types "
+        "it must undo (for example the exact junk characters and mojibake patterns), so it is closer to an upper "
+        "bound for hand-written rules. The LLM prompts deliberately contain no such hints, so this is not a "
+        "like-for-like comparison."
+    )
+
     # Build model x dataset x prompt version coverage matrix
-    # Status per cell: clean / failed / infra_failed / paused_budget / no recording
+    # Status per cell: clean / failed / attempted, failed: infrastructure / paused_budget / no recording
     rec_lookup = defaultdict(list)
     for r in all_recs:
         key = (f"{r['provider']}/{r['model']}", r.get("promptVersion", "pandas-clean-v1"), r["dataset"])
@@ -162,8 +169,10 @@ def main():
             if not matches:
                 cells[ds] = "no recording"
             else:
-                # Prefer clean if any pass succeeded, otherwise show all statuses
-                statuses = [m["status"] for m in matches]
+                statuses = [
+                    "attempted, failed: infrastructure" if m["status"] == "infra_failed" else m["status"]
+                    for m in matches
+                ]
                 if "clean" in statuses:
                     cells[ds] = "clean"
                 elif len(set(statuses)) == 1:
@@ -237,6 +246,8 @@ def main():
         f"- **Chaos presets (3)**: `{', '.join(data['levels'])}` → **{data['uniqueCasesTotal']} unique cases** (60 per dataset)",
         f"- **Total trials executed in sandbox**: **{len(trials)}**",
         "- **Baseline version**: Fixed `baseline.clean` (idempotency bug diagnosed on dev seeds `23`/`77` and fixed prior to running on `2001–2020`; old baseline results remain in `evals/results/interim.md`).",
+        f"- **Baseline disclosure**: {baseline_disclosure}",
+        "- **Generic baseline**: `generic_baseline.clean` (schema-only; added after the main evaluation; not tuned on any seed).",
         "",
         "## 2. Recording Coverage Matrix (Model × Dataset × Prompt Version)",
         "",
@@ -285,7 +296,7 @@ def main():
     for agent in core_agents + v2_agents:
         if agent in by_agent:
             lines.append(summary_row(agent, by_agent[agent]))
-    lines.append("| `gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 0 | 6 rec | `no recording` | — | — | — / — | — | — | — | — |")
+    lines.append("| `gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]` | 0 (0) | 0 | 0 | 6 rec | `attempted, failed: infrastructure` | — | — | — / — | — | — | — | — |")
 
     lines += [
         "",
@@ -314,12 +325,14 @@ def main():
         "## 4. Per-Corruption Heatmap Data (Fresh Seeds 2001–2020)",
         "",
     ]
-    for agent in ["baseline"] + v2_agents + v1_agents:
+    for agent in ["baseline", "generic_baseline"] + v2_agents + v1_agents:
         if agent in by_agent:
             render_heatmap(lines, agent, [t for t in by_agent[agent] if t["status"] == "ok"])
 
     lines += [
         "## 5. Hall of Shame — Failure Categories & 10 Worst Trials",
+        "",
+        "Excludes `oracle` and `noop`. Categories report exact counts from the frozen recordings and fresh-seed trials.",
         "",
         "### Failure Categories (Exact Counts Across Recordings & Fresh-Seed Trials)",
         "",
@@ -331,12 +344,12 @@ def main():
 
     lines += [
         "",
-        "### 10 Worst Individual Trials (Excluding `noop`)",
+        "### 10 Worst Individual Trials (Excluding `oracle` and `noop`)",
         "",
         "| # | Agent | Dataset | Seed | Preset | Status | Repair F1 | Damage | One-Line Cause |",
         "| ---: | --- | --- | ---: | --- | --- | ---: | ---: | --- |",
     ]
-    candidates = [t for t in trials if t["agent"] != "noop"]
+    candidates = [t for t in trials if t["agent"] not in {"noop", "oracle"}]
     candidates.sort(
         key=lambda t: (
             0 if t["status"] != "ok" else 1,
@@ -428,16 +441,17 @@ def main():
     # Write static JSON summary for the web Leaderboard UI (100% traced to evals/results/latest.json)
     leaderboard_rows = []
     all_display_agents = [
-        ("oracle", "Oracle", "deterministic", None),
-        ("baseline", "Rule-based cleaner (fixed)", "deterministic", None),
-        ("noop", "No-op", "deterministic", None),
-        ("groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v2", "sensors, catalog"),
-        ("gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v2", "sensors"),
-        ("gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]", "Gemini 3.6 Flash", "pandas-clean-v2", None),
-        ("gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v1", "orders, sensors, catalog"),
-        ("groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v1", "orders"),
+        ("oracle", "Oracle", "deterministic", "orders, sensors, catalog", None),
+        ("baseline", "Rule-based baseline (author-written)", "deterministic", "orders, sensors, catalog", None),
+        ("generic_baseline", "Generic baseline (schema-only)", "deterministic", "orders, sensors, catalog", "added after the main evaluation; not tuned on any seed"),
+        ("noop", "No-op", "deterministic", "orders, sensors, catalog", None),
+        ("groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v2", "sensors, catalog", None),
+        ("gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v2", "sensors", None),
+        ("gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]", "Gemini 3.6 Flash", "pandas-clean-v2", "orders, sensors, catalog", "attempted, failed: infrastructure"),
+        ("gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]", "Gemini 3.1 Flash Lite", "pandas-clean-v1", "orders, sensors, catalog", None),
+        ("groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]", "Groq gpt-oss-20b", "pandas-clean-v1", "orders", None),
     ]
-    for agent_id, label, pv, covered_ds in all_display_agents:
+    for agent_id, label, pv, covered_ds, status_override in all_display_agents:
         items = by_agent.get(agent_id, [])
         ok = [t for t in items if t["status"] == "ok"]
         af = sum(1 for t in items if t["failureClass"] == "agent")
@@ -448,6 +462,7 @@ def main():
             "label": label,
             "promptVersion": pv,
             "coveredDatasets": covered_ds,
+            "note": status_override,
             "hasRecording": len(items) > 0,
             "trials": len(items),
             "uniqueCases": unique_cases,
@@ -463,6 +478,7 @@ def main():
     web_summary = {
         "status": "Final v1 evaluation. LLM coverage is partial.",
         "caveat": "Free-tier models, one generation per cell. No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.",
+        "baselineDisclosure": baseline_disclosure,
         "seeds": data["seeds"],
         "seedsSha256": seeds_v2_meta.get("canonicalSeedsSha256"),
         "uniqueCasesTotal": data["uniqueCasesTotal"],
