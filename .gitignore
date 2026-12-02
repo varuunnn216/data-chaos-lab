@@ -1,6 +1,12 @@
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+.DS_Store
+.vercel/
+.env
+.env.*
+*.env
 node_modules/
 spike/assets/
 web/dist/
