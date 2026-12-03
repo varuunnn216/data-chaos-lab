@@ -13,6 +13,7 @@ const workerHeaders = Object.fromEntries(config.headers.at(-1).headers.map(({ ke
 const mime = {
   ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
   ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json",
+  ".svg": "image/svg+xml",
 };
 const server = createServer(async (request, response) => {
   try {
@@ -115,11 +116,12 @@ test("live baseline on a new seed keeps data local and supports a second run", {
     await page.getByText("Live result", { exact: true }).waitFor({ timeout: 90_000 });
     assert.ok(seen.some(({ url }) => url.includes("/runtime/")));
     await page.getByRole("heading", { name: "Cell diff" }).waitFor();
-    const prior = seen.length;
+    const appRequests = () => seen.filter(({ url }) => !url.endsWith("/favicon.svg") && !url.endsWith("/sw.js"));
+    const prior = appRequests().length;
     await page.getByRole("combobox", { name: "Cleaner" }).selectOption("oracle");
     await run.click();
     await page.getByText("Live result", { exact: true }).waitFor();
-    assert.equal(seen.length, prior);
+    assert.equal(appRequests().length, prior);
     assert.ok(seen.every(({ url, method, data }) => method === "GET" && data === null &&
       new URL(url).origin === base && !new URL(url).search));
   } finally {
