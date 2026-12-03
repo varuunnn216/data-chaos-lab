@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  cellState, coveragePillClass, evalRowState, initial, keyOf, labels, percent, prepareDiff, readRoute,
-  renderCell, replayKey, route, sanitizeWorkerError, summarize, visibleDiffRows,
+  buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
+  evalRowState, filterAndSortEvalRows, filterChangeItems, initial, keyOf, labels, percent,
+  prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey, route, sanitizeWorkerError,
+  shortStatusBadge, summarize, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
-import type { Config, Kind, Run, Summary } from "./model";
+import type { Config, EvalRow, Kind, Run, Summary } from "./model";
 
 describe("share routes", () => {
   it("round-trips shipped replays", () => {
@@ -228,5 +230,109 @@ describe("animated counter formatting", () => {
     expect(formatCountValue(0.3464, "percent")).toBe("34.6%");
     expect(formatCountValue(1234.6, "integer")).toBe("1,235");
     expect(formatCountValue(28.44, "decimal")).toBe("28.4");
+  });
+});
+
+describe("formatters: inline code, status badges, and primary key reason", () => {
+  it("tokenizes backtick-delimited inline code without leaking raw backticks", () => {
+    const tokens = tokenizeInlineCode("Raises `ValueError` in `Series.between()`");
+    expect(tokens).toEqual([
+      { type: "text", value: "Raises " },
+      { type: "code", value: "ValueError" },
+      { type: "text", value: " in " },
+      { type: "code", value: "Series.between()" },
+    ]);
+  });
+
+  it("maps long status strings to short badge labels with full tooltips", () => {
+    expect(shortStatusBadge("attempted, failed: infrastructure")).toEqual({
+      label: "infra failure",
+      full: "attempted, failed: infrastructure",
+    });
+    expect(shortStatusBadge("paused_budget")).toEqual({
+      label: "budget paused",
+      full: "paused_budget",
+    });
+  });
+
+  it("explains why primary key validity failed", () => {
+    const dupRun = {
+      cleanRows: 100,
+      scores: { valid_primary_keys: false, output_rows: 104, retained_truth_rows: 100 },
+    } as Pick<Run, "scores" | "cleanRows">;
+    expect(primaryKeyReason(dupRun).label).toBe("Invalid");
+    expect(primaryKeyReason(dupRun).reason).toBe("duplicate keys remain");
+
+    const okRun = {
+      cleanRows: 100,
+      scores: { valid_primary_keys: true, output_rows: 100, retained_truth_rows: 100 },
+    } as Pick<Run, "scores" | "cleanRows">;
+    expect(primaryKeyReason(okRun).label).toBe("Valid");
+  });
+});
+
+describe("changes feed and both-axes scroll-to-change", () => {
+  const feedRun = {
+    columns: ["order_id", "email", "order_date", "amount"],
+    dirty: [
+      [0, "ORD-1", "a@b.com", "2024-01-01", 10],
+      [1, "ORD-2", " bad@b.com ", "01/02/2024", null],
+      [2, "ORD-3", "c@b.com", "2024-01-03", 999999],
+      [10, "ORD-1", "a@b.com", "2024-01-01", 10],
+    ],
+    cleaned: [
+      [0, "ORD-1", "a@b.com", "2024-01-01", 10],
+      [1, "ORD-2", "bad@b.com", "2024-01-02", 15],
+      [2, "ORD-3", "c@b.com", "2024-01-03", 20],
+    ],
+    injected: [[1, 1], [1, 2], [1, 3], [2, 3]],
+    statuses: [[1, 1, "fixed"], [1, 2, "fixed"], [1, 3, "missed"], [2, 3, "damaged"]],
+    duplicates: [10],
+  } as unknown as Run;
+
+  it("builds change items with row, column, before->after, kindTag, and status", () => {
+    const items = buildChangeItems(feedRun, [0, 1, 2, 10]);
+    expect(items.length).toBe(5);
+    expect(items.some((i) => i.column === "order_date" && i.status === "fixed" && i.kindTag === "Date / timestamp")).toBe(true);
+    expect(items.some((i) => i.rowId === 10 && i.kindTag === "Duplicate row" && i.status === "fixed")).toBe(true);
+  });
+
+  it("filters change items by status and kind", () => {
+    const items = buildChangeItems(feedRun, [0, 1, 2, 10]);
+    expect(filterChangeItems(items, "damaged", "all")).toHaveLength(1);
+    expect(filterChangeItems(items, "all", "Duplicate row")).toHaveLength(1);
+    expect(filterChangeItems(items, "fixed", "Date / timestamp")).toHaveLength(1);
+  });
+
+  it("identifies changed column indices and computes both-axes scroll coordinates", () => {
+    expect(changedColumnIndices(feedRun)).toEqual([1, 2, 3]);
+    const pos = computeCellScrollPosition(12, 3, [164, 260, 190, 164], 52, 72, 480);
+    expect(pos.top).toBe(624);
+    expect(pos.left).toBeGreaterThan(0);
+  });
+});
+
+describe("leaderboard filtering and sorting", () => {
+  const rows: EvalRow[] = [
+    {
+      id: "baseline", label: "Rule-based baseline", category: "deterministic", promptVersion: "deterministic",
+      coveredDatasets: "orders, sensors", datasetsList: ["orders", "sensors"], note: null, hasRecording: true,
+      trials: 180, uniqueCases: 180, ok: 180, agentFailures: 0, infraFailures: 0,
+      f1: { mean: 0.346, min: 0.28, max: 0.43 }, recovery: { mean: 0.28, min: 0.22, max: 0.34 },
+      damage: { mean: 0, min: 0, max: 0 }, idempotent: "180/180",
+    },
+    {
+      id: "groq-v2", label: "Groq gpt-oss-20b", category: "llm", promptVersion: "pandas-clean-v2",
+      coveredDatasets: "sensors, catalog", datasetsList: ["sensors", "catalog"], note: null, hasRecording: true,
+      trials: 120, uniqueCases: 120, ok: 120, agentFailures: 0, infraFailures: 0,
+      f1: { mean: 0.014, min: 0, max: 0.055 }, recovery: { mean: 0.02, min: 0, max: 0.09 },
+      damage: { mean: 0.0003, min: 0, max: 0.002 }, idempotent: "104/120",
+    },
+  ];
+
+  it("filters by category, dataset, and prompt version and sorts by F1", () => {
+    expect(filterAndSortEvalRows(rows, "llm", "all", "all", "f1", "desc").map((r) => r.id)).toEqual(["groq-v2"]);
+    expect(filterAndSortEvalRows(rows, "all", "orders", "all", "f1", "desc").map((r) => r.id)).toEqual(["baseline"]);
+    expect(filterAndSortEvalRows(rows, "all", "all", "all", "f1", "asc").map((r) => r.id)).toEqual(["groq-v2", "baseline"]);
   });
 });

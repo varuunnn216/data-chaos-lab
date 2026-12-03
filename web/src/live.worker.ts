@@ -54,12 +54,13 @@ self.addEventListener("message", async (event: MessageEvent<{ configs: Config[];
   pending = true;
   try {
     const { configs, detail, fixture, assets } = event.data;
-    if (!Array.isArray(configs) || configs.length < 1 || configs.length > 18) throw new Error("Invalid run request.");
+    if (!Array.isArray(configs) || configs.length < 1 || configs.length > 25) throw new Error("Invalid run request.");
     if (!session && !assets) throw new Error("Runtime assets are required.");
+    if (!session) respond({ type: "stage", stage: "boot" });
     const py = await (session ??= boot(assets!));
     const results = [];
     for (let index = 0; index < configs.length; index++) {
-      respond({ type: "running", index, count: configs.length });
+      respond({ type: "running", index, count: configs.length, stage: "corrupt" });
       py.globals.set("config_json", JSON.stringify(configs[index]));
       py.globals.set("show_detail", detail);
       const testCleaner = import.meta.env.MODE === "test" && fixture;
@@ -69,15 +70,19 @@ self.addEventListener("message", async (event: MessageEvent<{ configs: Config[];
           : "import pandas as pd\ndef clean(df):\n    return df.drop_duplicates()");
       }
       try {
+        respond({ type: "running", index, count: configs.length, stage: "clean" });
         const result = py.runPython(testCleaner
           ? `cfg = json.loads(config_json)
 cfg["code"] = fixture_source
 json.dumps(benchmark(cfg, cleaner=load_cleaner(fixture_source)), allow_nan=False)`
           : "json.dumps(benchmark(json.loads(config_json), detail=show_detail), allow_nan=False)");
+        respond({ type: "running", index, count: configs.length, stage: "score" });
         if (py._module.HEAPU8.buffer.byteLength > 256 * 1024 * 1024 || result.length > 8 * 1024 * 1024) {
           throw new Error("This run exceeded its memory budget.");
         }
-        results.push(JSON.parse(result));
+        const parsed = JSON.parse(result);
+        results.push(parsed);
+        respond({ type: "progress", index, count: configs.length, result: parsed });
       } finally {
         py.globals.delete("config_json");
         py.globals.delete("show_detail");
@@ -86,8 +91,12 @@ json.dumps(benchmark(cfg, cleaner=load_cleaner(fixture_source)), allow_nan=False
     }
     respond({ type: "done", results });
   } catch (error) {
-    const message = error instanceof Error && !error.message.includes("Traceback")
-      ? error.message : "The cleaner could not complete this run.";
+    const raw = error instanceof Error ? error.message : "";
+    const lowMem = /memory|oom|allocation|ArrayBuffer/i.test(raw);
+    const message = lowMem
+      ? "Not enough browser memory to run Pyodide (~70 MiB WebAssembly heap required). Static replays and the leaderboard remain fully available."
+      : error instanceof Error && !raw.includes("Traceback")
+        ? raw : "The cleaner could not complete this run.";
     respond({ type: "error", message });
   } finally {
     pending = false;

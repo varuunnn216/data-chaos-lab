@@ -13,6 +13,7 @@ const workerHeaders = Object.fromEntries(config.headers.at(-1).headers.map(({ ke
 const mime = {
   ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
   ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json",
+  ".svg": "image/svg+xml",
 };
 const server = createServer(async (request, response) => {
   try {
@@ -62,6 +63,8 @@ test("static default, diff, mobile layout, share, export, and leaderboard", { ti
     await page.getByRole("heading", { name: "Cell diff" }).waitFor();
     assert.equal(all.filter(runtimeURL).length, 0);
     assert.equal(await page.getByText("Static replay", { exact: true }).count(), 1);
+    assert.equal(await page.getByRole("tab", { name: /Changes feed/ }).getAttribute("aria-selected"), "true");
+    await page.getByRole("tab", { name: "Two-pane grid" }).click();
     const heading = page.getByRole("table", { name: "Cleaned output" });
     assert.ok(Number(await heading.getAttribute("aria-rowcount")) > 1000);
     assert.ok(await heading.getByRole("row").count() < 30);
@@ -69,6 +72,7 @@ test("static default, diff, mobile layout, share, export, and leaderboard", { ti
     await dirtyPane.evaluate((element) => { element.scrollTop = 400; });
     await page.waitForFunction(() => [...document.querySelectorAll(".table-scroll")].every((element) => element.scrollTop === 400));
     await page.getByRole("checkbox", { name: "Changes only" }).check();
+    await page.getByRole("checkbox", { name: /Changed columns only/ }).check();
     const viewport = await page.evaluate(() => ({ body: document.documentElement.scrollWidth, viewport: innerWidth }));
     assert.equal(viewport.body, viewport.viewport);
     const [exported] = await Promise.all([
@@ -112,11 +116,12 @@ test("live baseline on a new seed keeps data local and supports a second run", {
     await page.getByText("Live result", { exact: true }).waitFor({ timeout: 90_000 });
     assert.ok(seen.some(({ url }) => url.includes("/runtime/")));
     await page.getByRole("heading", { name: "Cell diff" }).waitFor();
-    const prior = seen.length;
+    const appRequests = () => seen.filter(({ url }) => !url.endsWith("/favicon.svg") && !url.endsWith("/sw.js"));
+    const prior = appRequests().length;
     await page.getByRole("combobox", { name: "Cleaner" }).selectOption("oracle");
     await run.click();
     await page.getByText("Live result", { exact: true }).waitFor();
-    assert.equal(seen.length, prior);
+    assert.equal(appRequests().length, prior);
     assert.ok(seen.every(({ url, method, data }) => method === "GET" && data === null &&
       new URL(url).origin === base && !new URL(url).search));
   } finally {
