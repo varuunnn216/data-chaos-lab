@@ -62,6 +62,8 @@ test("static default, diff, mobile layout, share, export, and leaderboard", { ti
     await page.getByRole("heading", { name: "Cell diff" }).waitFor();
     assert.equal(all.filter(runtimeURL).length, 0);
     assert.equal(await page.getByText("Static replay", { exact: true }).count(), 1);
+    assert.equal(await page.getByRole("tab", { name: /Changes feed/ }).getAttribute("aria-selected"), "true");
+    await page.getByRole("tab", { name: "Two-pane grid" }).click();
     const heading = page.getByRole("table", { name: "Cleaned output" });
     assert.ok(Number(await heading.getAttribute("aria-rowcount")) > 1000);
     assert.ok(await heading.getByRole("row").count() < 30);
@@ -69,6 +71,7 @@ test("static default, diff, mobile layout, share, export, and leaderboard", { ti
     await dirtyPane.evaluate((element) => { element.scrollTop = 400; });
     await page.waitForFunction(() => [...document.querySelectorAll(".table-scroll")].every((element) => element.scrollTop === 400));
     await page.getByRole("checkbox", { name: "Changes only" }).check();
+    await page.getByRole("checkbox", { name: /Changed columns only/ }).check();
     const viewport = await page.evaluate(() => ({ body: document.documentElement.scrollWidth, viewport: innerWidth }));
     assert.equal(viewport.body, viewport.viewport);
     const [exported] = await Promise.all([
