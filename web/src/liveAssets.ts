@@ -1,5 +1,5 @@
 export const root = "/runtime/0.29.4/";
-const modules = ["__init__", "baseline", "chaos", "datasets", "ledger", "runner", "scoring", "validator"];
+const modules = ["__init__", "baseline", "chaos", "datasets", "generic_baseline", "ledger", "runner", "scoring", "validator"];
 
 async function asset(url: string, signal: AbortSignal, progress?: (length: number) => void) {
   const response = await fetch(url, { credentials: "omit", redirect: "error", signal });

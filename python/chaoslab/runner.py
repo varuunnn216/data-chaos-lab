@@ -5,7 +5,7 @@ import inspect
 
 import pandas as pd
 
-from . import baseline
+from . import baseline, generic_baseline
 from .chaos import PRESETS, corrupt
 from .datasets import SCHEMAS, generate
 from .scoring import no_op, oracle, score
@@ -14,6 +14,10 @@ AGENTS = {
     "baseline": {
         "name": "Rule-based cleaner",
         "plan": "Normalize text, categories and dates, deduplicate, infer missing unit markers, then impute and clip numeric values.",
+    },
+    "generic_baseline": {
+        "name": "Generic baseline (schema-only)",
+        "plan": "Trim whitespace, drop exact duplicates, match allowed enum values, parse dates, impute nulls with medians/modes, and clip to valid ranges.",
     },
     "noop": {"name": "No-op", "plan": "Return the corrupted input unchanged."},
     "oracle": {"name": "Oracle", "plan": "Reverse the mutation ledger to restore the clean reference."},
@@ -37,6 +41,10 @@ def benchmark(config, *, detail=True, cleaner=None):
             def cleaner(frame):
                 return baseline.clean(frame, dataset)
             code = inspect.getsource(baseline)
+        elif agent == "generic_baseline":
+            def cleaner(frame):
+                return generic_baseline.clean(frame, dataset)
+            code = inspect.getsource(generic_baseline)
         elif agent == "noop":
             cleaner = no_op
             code = inspect.getsource(no_op)
