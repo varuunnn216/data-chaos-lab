@@ -12,6 +12,8 @@ def test_license_and_pyodide_notices_exist():
     assert "MIT License" in license_text
     assert (ROOT / "web" / "public" / "notices" / "Pyodide-LICENSE.txt").is_file()
     assert (ROOT / "web" / "public" / "notices" / "SOURCES.txt").is_file()
+    for doc in ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "docs/ARCHITECTURE.md"):
+        assert (ROOT / doc).is_file(), f"Missing release documentation: {doc}"
 
 
 def test_eval_summary_traces_to_latest_json():

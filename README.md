@@ -117,6 +117,12 @@ python3 web/scripts/prepare_assets.py && npm run build --prefix web
 npm run test:e2e --prefix web
 ```
 
+## Documentation
+- [Architecture & Page-by-Page Guide](docs/ARCHITECTURE.md) — System overview, static vs. live Pyodide execution, and a breakdown of all five views (Home, Lab, Leaderboard, Break It, Methodology).
+- [Contributing Guide](CONTRIBUTING.md) — Local setup, test commands, and frozen v1 benchmark rules.
+- [Security Policy](SECURITY.md) — Browser WebAssembly sandboxing, CSP headers, and secret hygiene.
+- [Changelog](CHANGELOG.md) — v1.0.0 release notes and v1.1 roadmap.
+
 ## Licenses & Notices
 - **Data Chaos Lab source code**: MIT License — see [`LICENSE`](LICENSE).
 - **Pyodide `0.29.4` (unmodified runtime files)**: MPL-2.0 — see [`web/public/notices/Pyodide-LICENSE.txt`](web/public/notices/Pyodide-LICENSE.txt) and [`SOURCES.txt`](web/public/notices/SOURCES.txt).
