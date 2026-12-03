@@ -191,41 +191,75 @@ def main():
     timeout_recs = [r for r in all_recs if any(a.get("reason") == "transport_error" for a in r.get("attempts", []))]
     timeout_attempts = sum(sum(1 for a in r.get("attempts", []) if a.get("reason") == "transport_error") for r in all_recs)
 
+    def extract_snippet(slug, predicate, fallback):
+        rec = next((r for r in all_recs if r.get("_slug") == slug), None)
+        if not rec:
+            return fallback
+        code = rec.get("code") or ""
+        for idx, line in enumerate(code.splitlines(), 1):
+            if predicate(line):
+                return f"L{idx}: {line.strip()}"
+        return fallback
+
     shame_categories = [
         {
             "category": "Deprecated pandas API crash",
             "recordings": 1,
             "trialsOrAttempts": f"{len(dep_pandas_trials)}/60 held-out trials failed",
+            "model": "groq/openai/gpt-oss-20b (v1, orders)",
+            "cause": "Passed removed `inclusive=True` to `Series.between()`, raising `ValueError` in pandas 2.3.3.",
+            "codeSnippet": extract_snippet("47d2a1b18fea1727", lambda l: "between(" in l and "inclusive=True" in l, "mask = df_clean['quantity'].between(1, 24, inclusive=True)"),
+            "replayConfig": {"dataset": "orders", "seed": 77, "level": "rough", "agent": "baseline"},
             "detail": "`groq/openai/gpt-oss-20b` (v1, `orders`, `47d2a1b18fea1727`): `Series.between(..., inclusive=True)` raises `ValueError` in pandas 2.3.3.",
         },
         {
             "category": "Timestamp coercion (mixed offsets)",
             "recordings": 1,
             "trialsOrAttempts": f"{len(ts_coercion_trials)}/60 trials (0/60 idempotent, mean F1 0.0064)",
+            "model": "gemini/gemini-3.1-flash-lite (v1, sensors)",
+            "cause": "Used `pd.to_datetime(..., errors='coerce')`, altering mixed-offset timestamps and nullifying valid/invalid cells.",
+            "codeSnippet": extract_snippet("25fba6e3de0eefee", lambda l: "to_datetime" in l and "coerce" in l, "df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')"),
+            "replayConfig": {"dataset": "sensors", "seed": 77, "level": "rough", "agent": "baseline"},
             "detail": "`gemini/gemini-3.1-flash-lite` (v1, `sensors`, `25fba6e3de0eefee`): `pd.to_datetime(..., errors='coerce')` altered mixed-offset timestamps and nullified invalid cells.",
         },
         {
             "category": "Invalid-date crash (`2024-02-31`, `try/except` forbidden)",
             "recordings": 1,
             "trialsOrAttempts": f"{len(invalid_date_trials)}/60 held-out trials failed",
+            "model": "gemini/gemini-3.1-flash-lite (v2, sensors)",
+            "cause": "Omitted `errors='coerce'` while `try/except` is forbidden by the AST sandbox, raising `DateParseError` on `2024-02-31`.",
+            "codeSnippet": extract_snippet("9aba37415b2dd842", lambda l: "to_datetime" in l, 'df["timestamp"] = pd.to_datetime(df["timestamp"], utc=False, format="mixed")'),
+            "replayConfig": {"dataset": "sensors", "seed": 23, "level": "rough", "agent": "baseline"},
             "detail": "`gemini/gemini-3.1-flash-lite` (v2, `sensors`, `9aba37415b2dd842`): omitted `errors='coerce'` while `try/except` is disallowed by the AST validator, raising `DateParseError` on `2024-02-31`.",
         },
         {
             "category": "Truncated output (2,048-token ceiling)",
             "recordings": len(truncated_recs),
             "trialsOrAttempts": "3/3 generation attempts failed AST validation",
+            "model": "groq/openai/gpt-oss-20b (v2, orders pass 1)",
+            "cause": "Response hit the 2,048-token ceiling on all 3 attempts before closing `def clean(df)` (prior to raising `max_completion_tokens=6000`).",
+            "codeSnippet": "outputTokens=2048 -> AST validation_failed (incomplete Python function)",
+            "replayConfig": None,
             "detail": "`groq/openai/gpt-oss-20b` (v2, `orders` pass 1, `f7794f2982687a81`): output hit 2,048 tokens on all 3 attempts prior to raising `max_completion_tokens=6000`.",
         },
         {
             "category": "Near-no-op cleaners (valid code, F1 ≈ 0)",
             "recordings": 2,
             "trialsOrAttempts": f"{len(near_noop_sensors) + len(near_noop_catalog)}/120 trials OK (mean F1 0.0000 on sensors, 0.0279 on catalog)",
+            "model": "groq/openai/gpt-oss-20b (v2, sensors & catalog)",
+            "cause": "Executed cleanly with near-zero damage (0.00%–0.06%) by returning an untouched copy on sensors and minimal repairs on catalog.",
+            "codeSnippet": "L10: def clean(df):\nL11:     df = df.copy()\nL12:     return df",
+            "replayConfig": {"dataset": "catalog", "seed": 77, "level": "rough", "agent": "baseline"},
             "detail": "`groq/openai/gpt-oss-20b` (v2, `sensors` `97a9214b19adbbbe` and `catalog` `81a5fba3eee13d56`): executed cleanly with near-zero damage (0.00%–0.06%) but repaired very few corrupted cells.",
         },
         {
             "category": "Transport timeouts",
             "recordings": len(timeout_recs),
             "trialsOrAttempts": f"{timeout_attempts} transport_error attempts across {len(timeout_recs)} recordings",
+            "model": "gemini-3.6-flash & gemini-3.1-flash-lite (v2)",
+            "cause": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s) failed before returning code.",
+            "codeSnippet": "infra:transport_error (45s request timeout) / HTTP 503",
+            "replayConfig": None,
             "detail": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s).",
         },
     ]
@@ -459,11 +493,43 @@ def main():
         af = sum(1 for t in items if t["failureClass"] == "agent")
         inf = sum(1 for t in items if t["failureClass"] == "infrastructure")
         unique_cases = len({(t["dataset"], t["seed"], t["level"]) for t in items})
+        sv_vals = [t["scores"]["schema_validity"] for t in ok if t["scores"]["schema_validity"] is not None]
+        dp_vals = [t["scores"]["duplicate_precision"] for t in ok if t["scores"]["duplicate_precision"] is not None]
+        dr_vals = [t["scores"]["duplicate_recall"] for t in ok if t["scores"]["duplicate_recall"] is not None]
+        rt_vals = [t["runtimeMs"] for t in ok if t["runtimeMs"] is not None]
+        pk_ok = sum(1 for t in ok if t["scores"]["valid_primary_keys"])
+        by_ds = {}
+        by_ds_level = {}
+        for ds in datasets:
+            ds_items = [t for t in items if t["dataset"] == ds]
+            if not ds_items:
+                continue
+            ds_ok = [t for t in ds_items if t["status"] == "ok"]
+            ds_af = sum(1 for t in ds_items if t["failureClass"] == "agent")
+            by_ds[ds] = {
+                "trials": len(ds_items),
+                "uniqueCases": len({(t["dataset"], t["seed"], t["level"]) for t in ds_items}),
+                "ok": len(ds_ok),
+                "agentFailures": ds_af,
+                "f1": stats_obj([t["scores"]["repair_f1"] for t in ds_ok]),
+                "recovery": stats_obj([t["scores"]["recovery_rate"] for t in ds_ok]),
+                "damage": stats_obj([t["scores"]["damage_rate"] for t in ds_ok]),
+                "idempotent": f"{sum(1 for t in ds_ok if t['idempotent'])}/{len(ds_ok)}" if ds_ok else None,
+            }
+            lvl_map = {}
+            for lvl in data["levels"]:
+                lvl_ok = [t for t in ds_ok if t["level"] == lvl]
+                if lvl_ok:
+                    lvl_map[lvl] = stats_obj([t["scores"]["repair_f1"] for t in lvl_ok])
+            if lvl_map:
+                by_ds_level[ds] = lvl_map
         leaderboard_rows.append({
             "id": agent_id,
             "label": label,
+            "category": "deterministic" if pv == "deterministic" else "llm",
             "promptVersion": pv,
             "coveredDatasets": covered_ds,
+            "datasetsList": [d.strip() for d in covered_ds.split(",")] if covered_ds else [],
             "note": status_override,
             "hasRecording": len(items) > 0,
             "trials": len(items),
@@ -475,6 +541,13 @@ def main():
             "recovery": stats_obj([t["scores"]["recovery_rate"] for t in ok]),
             "damage": stats_obj([t["scores"]["damage_rate"] for t in ok]),
             "idempotent": f"{sum(1 for t in ok if t['idempotent'])}/{len(ok)}" if ok else None,
+            "schemaValidity": (sum(sv_vals) / len(sv_vals)) if sv_vals else None,
+            "validPrimaryKeys": f"{pk_ok}/{len(ok)}" if ok else None,
+            "dupPrecision": (sum(dp_vals) / len(dp_vals)) if dp_vals else None,
+            "dupRecall": (sum(dr_vals) / len(dr_vals)) if dr_vals else None,
+            "meanRuntimeMs": (sum(rt_vals) / len(rt_vals)) if rt_vals else None,
+            "byDataset": by_ds,
+            "byDatasetLevel": by_ds_level,
         })
 
     web_summary = {

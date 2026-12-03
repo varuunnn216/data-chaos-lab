@@ -31,8 +31,14 @@
     {
       "id": "oracle",
       "label": "Oracle",
+      "category": "deterministic",
       "promptVersion": "deterministic",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 180,
@@ -55,13 +61,145 @@
         "min": 0,
         "max": 0
       },
-      "idempotent": "180/180"
+      "idempotent": "180/180",
+      "schemaValidity": 1.0,
+      "validPrimaryKeys": "180/180",
+      "dupPrecision": 1.0,
+      "dupRecall": 1.0,
+      "meanRuntimeMs": 45.24944444444426,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "recovery": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "recovery": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "recovery": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        }
+      },
+      "byDatasetLevel": {
+        "orders": {
+          "calm": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "rough": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "brutal": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          }
+        },
+        "sensors": {
+          "calm": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "rough": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "brutal": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "rough": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          },
+          "brutal": {
+            "mean": 1.0,
+            "min": 1,
+            "max": 1
+          }
+        }
+      }
     },
     {
       "id": "baseline",
       "label": "Rule-based baseline (author-written)",
+      "category": "deterministic",
       "promptVersion": "deterministic",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 180,
@@ -84,13 +222,145 @@
         "min": 0,
         "max": 0
       },
-      "idempotent": "180/180"
+      "idempotent": "180/180",
+      "schemaValidity": 0.9851001092619143,
+      "validPrimaryKeys": "3/180",
+      "dupPrecision": 1.0,
+      "dupRecall": 0.6430287808678461,
+      "meanRuntimeMs": 43.561111111110996,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.3300132837465333,
+            "min": 0.27976190476190477,
+            "max": 0.37288135593220334
+          },
+          "recovery": {
+            "mean": 0.28369992572013314,
+            "min": 0.24352331606217617,
+            "max": 0.3315508021390374
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.34865765272819027,
+            "min": 0.3053173241852487,
+            "max": 0.383495145631068
+          },
+          "recovery": {
+            "mean": 0.2793107600308023,
+            "min": 0.2398921832884097,
+            "max": 0.30980392156862746
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.3605915856198543,
+            "min": 0.29145728643216084,
+            "max": 0.4339622641509434
+          },
+          "recovery": {
+            "mean": 0.2890495982198763,
+            "min": 0.22695035460992907,
+            "max": 0.3484848484848485
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        }
+      },
+      "byDatasetLevel": {
+        "orders": {
+          "calm": {
+            "mean": 0.3263379918639132,
+            "min": 0.27976190476190477,
+            "max": 0.37267080745341613
+          },
+          "rough": {
+            "mean": 0.33513816198273894,
+            "min": 0.30393700787401573,
+            "max": 0.37288135593220334
+          },
+          "brutal": {
+            "mean": 0.32856369739294783,
+            "min": 0.3083941605839416,
+            "max": 0.3458600672166208
+          }
+        },
+        "sensors": {
+          "calm": {
+            "mean": 0.3402951509999891,
+            "min": 0.3053173241852487,
+            "max": 0.379585326953748
+          },
+          "rough": {
+            "mean": 0.3512561825934365,
+            "min": 0.32876712328767116,
+            "max": 0.383495145631068
+          },
+          "brutal": {
+            "mean": 0.3544216245911454,
+            "min": 0.34125269978401723,
+            "max": 0.37155814706835116
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 0.35585388058361805,
+            "min": 0.29145728643216084,
+            "max": 0.4339622641509434
+          },
+          "rough": {
+            "mean": 0.36036903574815093,
+            "min": 0.3118556701030928,
+            "max": 0.404227212681638
+          },
+          "brutal": {
+            "mean": 0.365551840527794,
+            "min": 0.34535519125683056,
+            "max": 0.38829787234042556
+          }
+        }
+      }
     },
     {
       "id": "generic_baseline",
       "label": "Generic baseline (schema-only)",
+      "category": "deterministic",
       "promptVersion": "deterministic",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": "added after the main evaluation; not tuned on any seed; known limitation: idempotent in 30/180 cases (v1.1 fix planned for fresh seeds 3001–3020)",
       "hasRecording": true,
       "trials": 180,
@@ -113,13 +383,145 @@
         "min": 0,
         "max": 0
       },
-      "idempotent": "30/180"
+      "idempotent": "30/180",
+      "schemaValidity": 0.9791517275573709,
+      "validPrimaryKeys": "0/180",
+      "dupPrecision": 1.0,
+      "dupRecall": 0.24925253856198148,
+      "meanRuntimeMs": 28.891111111111154,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.2600200059215701,
+            "min": 0.21016949152542375,
+            "max": 0.325
+          },
+          "recovery": {
+            "mean": 0.19966232339626083,
+            "min": 0.15577889447236182,
+            "max": 0.24528301886792453
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "15/60"
+        },
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.24322881848417596,
+            "min": 0.15827338129496402,
+            "max": 0.27472967561073286
+          },
+          "recovery": {
+            "mean": 0.18937181520281143,
+            "min": 0.11859838274932614,
+            "max": 0.21437908496732025
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "2/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.24578379388927887,
+            "min": 0.18404907975460125,
+            "max": 0.3
+          },
+          "recovery": {
+            "mean": 0.1921555802513133,
+            "min": 0.1388888888888889,
+            "max": 0.23478260869565218
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "13/60"
+        }
+      },
+      "byDatasetLevel": {
+        "orders": {
+          "calm": {
+            "mean": 0.2564726145826069,
+            "min": 0.21016949152542375,
+            "max": 0.325
+          },
+          "rough": {
+            "mean": 0.270147114039234,
+            "min": 0.23693379790940766,
+            "max": 0.29372937293729373
+          },
+          "brutal": {
+            "mean": 0.2534402891428694,
+            "min": 0.2279646017699115,
+            "max": 0.2716049382716049
+          }
+        },
+        "sensors": {
+          "calm": {
+            "mean": 0.23320790781493406,
+            "min": 0.15827338129496402,
+            "max": 0.2710743801652893
+          },
+          "rough": {
+            "mean": 0.24892431194266096,
+            "min": 0.22426778242677822,
+            "max": 0.27472967561073286
+          },
+          "brutal": {
+            "mean": 0.24755423569493287,
+            "min": 0.23547246083880752,
+            "max": 0.26236631016042783
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 0.2403500365195476,
+            "min": 0.18404907975460125,
+            "max": 0.3
+          },
+          "rough": {
+            "mean": 0.2526936306262667,
+            "min": 0.22354694485842028,
+            "max": 0.288021534320323
+          },
+          "brutal": {
+            "mean": 0.24430771452202232,
+            "min": 0.22824858757062147,
+            "max": 0.27876106194690264
+          }
+        }
+      }
     },
     {
       "id": "noop",
       "label": "No-op",
+      "category": "deterministic",
       "promptVersion": "deterministic",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 180,
@@ -142,13 +544,144 @@
         "min": 0,
         "max": 0
       },
-      "idempotent": "180/180"
+      "idempotent": "180/180",
+      "schemaValidity": 0.9366434653750388,
+      "validPrimaryKeys": "0/180",
+      "dupPrecision": null,
+      "dupRecall": 0.0,
+      "meanRuntimeMs": 0.3399999999997874,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "recovery": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "recovery": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "recovery": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        }
+      },
+      "byDatasetLevel": {
+        "orders": {
+          "calm": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "rough": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "brutal": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "sensors": {
+          "calm": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "rough": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "brutal": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "rough": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "brutal": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
     },
     {
       "id": "groq/openai/gpt-oss-20b [pandas-clean-v2, pass 1]",
       "label": "Groq gpt-oss-20b",
+      "category": "llm",
       "promptVersion": "pandas-clean-v2",
       "coveredDatasets": "sensors, catalog",
+      "datasetsList": [
+        "sensors",
+        "catalog"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 120,
@@ -171,13 +704,104 @@
         "min": 0,
         "max": 0.002255484929259791
       },
-      "idempotent": "104/120"
+      "idempotent": "104/120",
+      "schemaValidity": 0.8937403406609297,
+      "validPrimaryKeys": "0/120",
+      "dupPrecision": 1.0,
+      "dupRecall": 0.1255065042905131,
+      "meanRuntimeMs": 6.585000000000078,
+      "byDataset": {
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "recovery": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.02790717764495535,
+            "min": 0.007246376811594203,
+            "max": 0.055209260908281384
+          },
+          "recovery": {
+            "mean": 0.041596468626281365,
+            "min": 0.024390243902439025,
+            "max": 0.0989010989010989
+          },
+          "damage": {
+            "mean": 0.0006358123090016871,
+            "min": 0,
+            "max": 0.002255484929259791
+          },
+          "idempotent": "44/60"
+        }
+      },
+      "byDatasetLevel": {
+        "sensors": {
+          "calm": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "rough": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "brutal": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 0.012285381545970073,
+            "min": 0.007246376811594203,
+            "max": 0.02290076335877863
+          },
+          "rough": {
+            "mean": 0.030252185509184293,
+            "min": 0.02501954652071931,
+            "max": 0.03642121931908155
+          },
+          "brutal": {
+            "mean": 0.04118396587971168,
+            "min": 0.030141843971631204,
+            "max": 0.055209260908281384
+          }
+        }
+      }
     },
     {
       "id": "gemini/gemini-3.1-flash-lite [pandas-clean-v2, pass 1]",
       "label": "Gemini 3.1 Flash Lite",
+      "category": "llm",
       "promptVersion": "pandas-clean-v2",
       "coveredDatasets": "sensors",
+      "datasetsList": [
+        "sensors"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 60,
@@ -188,13 +812,37 @@
       "f1": null,
       "recovery": null,
       "damage": null,
-      "idempotent": null
+      "idempotent": null,
+      "schemaValidity": null,
+      "validPrimaryKeys": null,
+      "dupPrecision": null,
+      "dupRecall": null,
+      "meanRuntimeMs": null,
+      "byDataset": {
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 0,
+          "agentFailures": 60,
+          "f1": null,
+          "recovery": null,
+          "damage": null,
+          "idempotent": null
+        }
+      },
+      "byDatasetLevel": {}
     },
     {
       "id": "gemini/gemini-3.6-flash [pandas-clean-v2, pass 1]",
       "label": "Gemini 3.6 Flash",
+      "category": "llm",
       "promptVersion": "pandas-clean-v2",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": "attempted, failed: infrastructure",
       "hasRecording": false,
       "trials": 0,
@@ -205,13 +853,26 @@
       "f1": null,
       "recovery": null,
       "damage": null,
-      "idempotent": null
+      "idempotent": null,
+      "schemaValidity": null,
+      "validPrimaryKeys": null,
+      "dupPrecision": null,
+      "dupRecall": null,
+      "meanRuntimeMs": null,
+      "byDataset": {},
+      "byDatasetLevel": {}
     },
     {
       "id": "gemini/gemini-3.1-flash-lite [pandas-clean-v1, pass 1]",
       "label": "Gemini 3.1 Flash Lite",
+      "category": "llm",
       "promptVersion": "pandas-clean-v1",
       "coveredDatasets": "orders, sensors, catalog",
+      "datasetsList": [
+        "orders",
+        "sensors",
+        "catalog"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 180,
@@ -234,13 +895,143 @@
         "min": 0,
         "max": 0.12873862158647595
       },
-      "idempotent": "120/180"
+      "idempotent": "120/180",
+      "schemaValidity": 0.9085296263914382,
+      "validPrimaryKeys": "0/180",
+      "dupPrecision": 1.0,
+      "dupRecall": 0.2579263895630623,
+      "meanRuntimeMs": 526.3922222222222,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.20904916504675514,
+            "min": 0.15533980582524273,
+            "max": 0.35045317220543803
+          },
+          "recovery": {
+            "mean": 0.15593756946826337,
+            "min": 0.11285946825827456,
+            "max": 0.28292682926829266
+          },
+          "damage": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "idempotent": "60/60"
+        },
+        "sensors": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.006402080292573997,
+            "min": 0,
+            "max": 0.07921071176885132
+          },
+          "recovery": {
+            "mean": 0.007010478286713254,
+            "min": 0,
+            "max": 0.07412292271168557
+          },
+          "damage": {
+            "mean": 0.012669647056608857,
+            "min": 0,
+            "max": 0.12873862158647595
+          },
+          "idempotent": "0/60"
+        },
+        "catalog": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 60,
+          "agentFailures": 0,
+          "f1": {
+            "mean": 0.05317693254775507,
+            "min": 0.012578616352201257,
+            "max": 0.14945652173913046
+          },
+          "recovery": {
+            "mean": 0.07359991111788783,
+            "min": 0.03546099290780142,
+            "max": 0.14236410698878343
+          },
+          "damage": {
+            "mean": 0.009806881612011964,
+            "min": 0,
+            "max": 0.10043218769294093
+          },
+          "idempotent": "60/60"
+        }
+      },
+      "byDatasetLevel": {
+        "orders": {
+          "calm": {
+            "mean": 0.2593088025935936,
+            "min": 0.1951219512195122,
+            "max": 0.35045317220543803
+          },
+          "rough": {
+            "mean": 0.19268859722749848,
+            "min": 0.1583793738489871,
+            "max": 0.2528138528138528
+          },
+          "brutal": {
+            "mean": 0.17515009531917328,
+            "min": 0.15533980582524273,
+            "max": 0.1924198250728863
+          }
+        },
+        "sensors": {
+          "calm": {
+            "mean": 0.0,
+            "min": 0,
+            "max": 0
+          },
+          "rough": {
+            "mean": 0.007965712661840148,
+            "min": 0,
+            "max": 0.05500121684108055
+          },
+          "brutal": {
+            "mean": 0.011240528215881843,
+            "min": 0,
+            "max": 0.07921071176885132
+          }
+        },
+        "catalog": {
+          "calm": {
+            "mean": 0.021224566795337078,
+            "min": 0.012578616352201257,
+            "max": 0.03585147247119078
+          },
+          "rough": {
+            "mean": 0.05664153155273992,
+            "min": 0.028122415219189414,
+            "max": 0.09860312243221037
+          },
+          "brutal": {
+            "mean": 0.0816646992951882,
+            "min": 0.050839763958238755,
+            "max": 0.14945652173913046
+          }
+        }
+      }
     },
     {
       "id": "groq/openai/gpt-oss-20b [pandas-clean-v1, pass 1]",
       "label": "Groq gpt-oss-20b",
+      "category": "llm",
       "promptVersion": "pandas-clean-v1",
       "coveredDatasets": "orders",
+      "datasetsList": [
+        "orders"
+      ],
       "note": null,
       "hasRecording": true,
       "trials": 60,
@@ -251,7 +1042,25 @@
       "f1": null,
       "recovery": null,
       "damage": null,
-      "idempotent": null
+      "idempotent": null,
+      "schemaValidity": null,
+      "validPrimaryKeys": null,
+      "dupPrecision": null,
+      "dupRecall": null,
+      "meanRuntimeMs": null,
+      "byDataset": {
+        "orders": {
+          "trials": 60,
+          "uniqueCases": 60,
+          "ok": 0,
+          "agentFailures": 60,
+          "f1": null,
+          "recovery": null,
+          "damage": null,
+          "idempotent": null
+        }
+      },
+      "byDatasetLevel": {}
     }
   ],
   "coverage": [
@@ -306,36 +1115,80 @@
       "category": "Deprecated pandas API crash",
       "recordings": 1,
       "trialsOrAttempts": "60/60 held-out trials failed",
+      "model": "groq/openai/gpt-oss-20b (v1, orders)",
+      "cause": "Passed removed `inclusive=True` to `Series.between()`, raising `ValueError` in pandas 2.3.3.",
+      "codeSnippet": "L80: mask = df_clean['quantity'].between(1, 24, inclusive=True)",
+      "replayConfig": {
+        "dataset": "orders",
+        "seed": 77,
+        "level": "rough",
+        "agent": "baseline"
+      },
       "detail": "`groq/openai/gpt-oss-20b` (v1, `orders`, `47d2a1b18fea1727`): `Series.between(..., inclusive=True)` raises `ValueError` in pandas 2.3.3."
     },
     {
       "category": "Timestamp coercion (mixed offsets)",
       "recordings": 1,
       "trialsOrAttempts": "60/60 trials (0/60 idempotent, mean F1 0.0064)",
+      "model": "gemini/gemini-3.1-flash-lite (v1, sensors)",
+      "cause": "Used `pd.to_datetime(..., errors='coerce')`, altering mixed-offset timestamps and nullifying valid/invalid cells.",
+      "codeSnippet": "L35: df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')",
+      "replayConfig": {
+        "dataset": "sensors",
+        "seed": 77,
+        "level": "rough",
+        "agent": "baseline"
+      },
       "detail": "`gemini/gemini-3.1-flash-lite` (v1, `sensors`, `25fba6e3de0eefee`): `pd.to_datetime(..., errors='coerce')` altered mixed-offset timestamps and nullified invalid cells."
     },
     {
       "category": "Invalid-date crash (`2024-02-31`, `try/except` forbidden)",
       "recordings": 1,
       "trialsOrAttempts": "60/60 held-out trials failed",
+      "model": "gemini/gemini-3.1-flash-lite (v2, sensors)",
+      "cause": "Omitted `errors='coerce'` while `try/except` is forbidden by the AST sandbox, raising `DateParseError` on `2024-02-31`.",
+      "codeSnippet": "L11: df[\"timestamp\"] = pd.to_datetime(df[\"timestamp\"], utc=False, format=\"mixed\")",
+      "replayConfig": {
+        "dataset": "sensors",
+        "seed": 23,
+        "level": "rough",
+        "agent": "baseline"
+      },
       "detail": "`gemini/gemini-3.1-flash-lite` (v2, `sensors`, `9aba37415b2dd842`): omitted `errors='coerce'` while `try/except` is disallowed by the AST validator, raising `DateParseError` on `2024-02-31`."
     },
     {
       "category": "Truncated output (2,048-token ceiling)",
       "recordings": 1,
       "trialsOrAttempts": "3/3 generation attempts failed AST validation",
+      "model": "groq/openai/gpt-oss-20b (v2, orders pass 1)",
+      "cause": "Response hit the 2,048-token ceiling on all 3 attempts before closing `def clean(df)` (prior to raising `max_completion_tokens=6000`).",
+      "codeSnippet": "outputTokens=2048 -> AST validation_failed (incomplete Python function)",
+      "replayConfig": null,
       "detail": "`groq/openai/gpt-oss-20b` (v2, `orders` pass 1, `f7794f2982687a81`): output hit 2,048 tokens on all 3 attempts prior to raising `max_completion_tokens=6000`."
     },
     {
       "category": "Near-no-op cleaners (valid code, F1 ≈ 0)",
       "recordings": 2,
       "trialsOrAttempts": "120/120 trials OK (mean F1 0.0000 on sensors, 0.0279 on catalog)",
+      "model": "groq/openai/gpt-oss-20b (v2, sensors & catalog)",
+      "cause": "Executed cleanly with near-zero damage (0.00%–0.06%) by returning an untouched copy on sensors and minimal repairs on catalog.",
+      "codeSnippet": "L10: def clean(df):\nL11:     df = df.copy()\nL12:     return df",
+      "replayConfig": {
+        "dataset": "catalog",
+        "seed": 77,
+        "level": "rough",
+        "agent": "baseline"
+      },
       "detail": "`groq/openai/gpt-oss-20b` (v2, `sensors` `97a9214b19adbbbe` and `catalog` `81a5fba3eee13d56`): executed cleanly with near-zero damage (0.00%–0.06%) but repaired very few corrupted cells."
     },
     {
       "category": "Transport timeouts",
       "recordings": 5,
       "trialsOrAttempts": "7 transport_error attempts across 5 recordings",
+      "model": "gemini-3.6-flash & gemini-3.1-flash-lite (v2)",
+      "cause": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s) failed before returning code.",
+      "codeSnippet": "infra:transport_error (45s request timeout) / HTTP 503",
+      "replayConfig": null,
       "detail": "3 `gemini-3.6-flash` v2 recordings (5 timeouts + 1 HTTP 503) and 2 `gemini-3.1-flash-lite` v2 recordings (2 timeouts + 2 HTTP 503s)."
     }
   ]
