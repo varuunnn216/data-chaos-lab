@@ -145,6 +145,13 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
               </button>
             ))}
           </div>
+          {(categoryFilter !== "all" || datasetFilter !== "all" || promptFilter !== "all") && (
+            <button type="button" className="chip" onClick={() => {
+              setCategoryFilter("all");
+              setDatasetFilter("all");
+              setPromptFilter("all");
+            }}>Reset filters</button>
+          )}
         </div>
 
         <div className="table-fit" aria-label="Held-out evaluation table">
