@@ -1,4 +1,4 @@
-const CACHE_VERSION = "chaoslab-runtime-v1-0.29.4";
+const CACHE_VERSION = "chaoslab-runtime-v2-0.29.4";
 
 self.addEventListener("install", () => {
   // Do not precache /runtime/ on install so static pages download 0 runtime bytes.
