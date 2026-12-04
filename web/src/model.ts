@@ -410,6 +410,17 @@ export function route(page: Page, config = initial) {
   return `#${page}?${query}`;
 }
 
+export function pageTitle(page: Page): string {
+  const titles: Record<Page, string> = {
+    home: "Data Chaos Lab · In-Browser Data-Cleaning Benchmark",
+    lab: "The Lab · Data Chaos Lab",
+    leaderboard: "Leaderboard · Data Chaos Lab",
+    break: "Break It · Data Chaos Lab",
+    methodology: "Methodology · Data Chaos Lab",
+  };
+  return titles[page];
+}
+
 export function summarize(runs: Summary[]) {
   const baseAgents: Agent[] = ["baseline", "noop", "oracle"];
   const list: Agent[] = runs.some((r) => r.config.agent === "generic_baseline")
