@@ -2,7 +2,7 @@ name: Checks
 
 on:
   push:
-    branches: ["gate-*/**"]
+    branches: ["main", "gate-*/**"]
   pull_request:
 
 permissions:
