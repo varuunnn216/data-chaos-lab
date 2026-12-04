@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
-  evalRowState, filterAndSortEvalRows, filterChangeItems, initial, keyOf, labels, percent,
+  evalRowState, filterAndSortEvalRows, filterChangeItems, initial, keyOf, labels, pageTitle, percent,
   prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey, route, sanitizeWorkerError,
   shortStatusBadge, summarize, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
@@ -334,5 +334,15 @@ describe("leaderboard filtering and sorting", () => {
     expect(filterAndSortEvalRows(rows, "llm", "all", "all", "f1", "desc").map((r) => r.id)).toEqual(["groq-v2"]);
     expect(filterAndSortEvalRows(rows, "all", "orders", "all", "f1", "desc").map((r) => r.id)).toEqual(["baseline"]);
     expect(filterAndSortEvalRows(rows, "all", "all", "all", "f1", "asc").map((r) => r.id)).toEqual(["groq-v2", "baseline"]);
+  });
+});
+
+describe("page titles", () => {
+  it("returns distinct, branded document titles for every route", () => {
+    expect(pageTitle("home")).toContain("Data Chaos Lab");
+    expect(pageTitle("lab")).toBe("The Lab · Data Chaos Lab");
+    expect(pageTitle("leaderboard")).toBe("Leaderboard · Data Chaos Lab");
+    expect(pageTitle("break")).toBe("Break It · Data Chaos Lab");
+    expect(pageTitle("methodology")).toBe("Methodology · Data Chaos Lab");
   });
 });
