@@ -137,6 +137,20 @@ export function Diff({ run }: { run: Run }) {
     scrollGridToCell(target.rowIndex, target.colIndex, target.rowId);
   };
 
+  useEffect(() => {
+    if (tab !== "grid") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "n" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      event.preventDefault();
+      jumpNextChange();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, gridChanges, changeCursor]);
+
   const scrollGrid = (event: UIEvent<HTMLDivElement>, side: number) => {
     const top = event.currentTarget.scrollTop;
     const left = event.currentTarget.scrollLeft;
@@ -255,7 +269,7 @@ export function Diff({ run }: { run: Run }) {
     ) : (
       <div role="tabpanel" aria-label="Two-pane grid">
         <div className="diff-toolbar">
-          <button type="button" className="button secondary" disabled={!gridChanges.length} onClick={jumpNextChange}>
+          <button type="button" className="button secondary" disabled={!gridChanges.length} onClick={jumpNextChange} title="Jump to next changed cell (shortcut: N)">
             Next change ({gridChanges.length ? `${(changeCursor % gridChanges.length) + 1}/${gridChanges.length}` : "0"})
           </button>
           <label className="toggle">
