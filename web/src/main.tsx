@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  agents, datasets, initial, labels, levels, percent, primaryKeyReason, readRoute, replayKey, route,
+  agents, datasets, initial, labels, levels, pageTitle, percent, primaryKeyReason, readRoute, replayKey, route,
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run } from "./model";
 import { useLive } from "./useLive";
@@ -388,6 +388,9 @@ function App() {
     return () => { abort.abort(); removeEventListener("hashchange", change); };
   }, []);
   const { page, config } = current;
+  useEffect(() => {
+    document.title = pageTitle(page);
+  }, [page]);
   return <>
     <ChaosGridBackground />
     <div className="app-shell">
