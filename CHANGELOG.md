@@ -2,6 +2,18 @@
 
 All notable changes to **Data Chaos Lab** are documented in this file.
 
+## [1.0.1] — 2026-12-04
+
+### Added & Improved
+- **Live Vercel Production Deployment**: Deployed at `https://data-chaos-lab.vercel.app` with GitHub auto-deploys and strict CSP / HSTS / Referrer-Policy headers.
+- **Frontend Upgrade (PR #5)**:
+  - Landing **"What this shows"** strip computed directly from `evals/results/latest.json` (zero hardcoded numbers).
+  - Lab virtualized **Changes feed** (status/type filter chips + 48-bucket row density minimap) alongside the upgraded **Two-pane grid** (both-axes scroll + focus on `Next change` / `N` shortcut, `Changed columns only` toggle, hover/focus tooltips).
+  - Leaderboard F1 min–max whiskers, sortable columns, filter chips + `Reset filters`, expandable row-detail drawers, responsive mobile cards, heatmap `n/a` legend, and **Hall of Shame** cards with real offending code lines from frozen recordings.
+  - Break It interactive SVG curves (`generic_baseline` + recorded LLMs), progressive live sweep, axis note, and per-point tooltips.
+  - Methodology sticky TOC, collapsible sections, typeset scoring formulas, and 4-stage integrity timeline.
+  - 5-step live Pyodide pipeline, dynamic per-route `document.title`, same-origin SVG favicon, and `chaoslab-runtime-v2-0.29.4` service worker cache bump.
+
 ## [1.0.0] — 2026-12-02
 
 ### Added
