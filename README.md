@@ -1,8 +1,18 @@
 # Data Chaos Lab
 
+**Live App**: **https://data-chaos-lab.vercel.app** · **Portfolio**: [varun-singh-portfolio.vercel.app](https://varun-singh-portfolio.vercel.app)
+
 An in-browser data-cleaning benchmark: synthetic tables (`orders`, `sensors`, `catalog`) are corrupted with deterministic, ledger-tracked defects, and cleaning agents are scored against the clean truth table on **Cell Repair F1** (headline metric), recovery rate, collateral damage, duplicate precision/recall, schema validity, primary-key validity, and idempotency.
 
 > **Final v1 evaluation. LLM coverage is partial.** Recordings use free-tier models, one generation per cell, and are frozen for v1. **No like-for-like comparison between prompt v1 and v2 is possible because models and datasets differ.**
+
+## Interactive Web App Highlights
+
+- **Home**: Hero replay preview + **"What this shows"** strip computed directly from `evals/results/latest.json` (zero hardcoded numbers), dataset picker, and zero-download static startup.
+- **The Lab (`#lab`)**: Virtualized **Changes feed** (status & type filter chips, 48-bucket row density minimap, one-click jump to grid), **Two-pane grid** (sticky ID & headers, `Changed columns only` toggle, both-axes scroll + focus on `Next change` / `N` shortcut, hover & focus tooltips), Precision/Recall/F1 scorecard, and opt-in 5-step live Pyodide execution (`Download → Start Python → Corrupt → Clean → Score`).
+- **Leaderboard (`#leaderboard`)**: Frozen `2001–2020` held-out table with F1 min–max whiskers, sortable columns, filter chips (deterministic/LLM, dataset, prompt), expandable row-detail drawers, responsive mobile cards, recovery heatmap with `n/a` legend, and **Hall of Shame** cards featuring real offending code lines from frozen recordings.
+- **Break It (`#break`)**: Interactive SVG degradation curves comparing presets, `generic_baseline`, and recorded LLMs, plus progressive live Pyodide sweeps with per-point tooltips.
+- **Methodology (`#methodology`)**: Sticky table of contents, collapsible sections, typeset scoring formulas, and a 4-stage evaluation integrity timeline.
 
 ## Architecture & Runtime
 
