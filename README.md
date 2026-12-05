@@ -34,7 +34,7 @@ Measured in Chrome `158.0.8127.37` on Apple A18 Pro (8 GiB RAM, 4× CPU throttle
 **Required mitigations (implemented & measured in [`spike/results/warm-cache.json`](spike/results/warm-cache.json))**:
 1. The landing page and leaderboard render precomputed static results with **0 `/runtime/` requests** (verified in headless Chrome).
 2. Live Lab execution loads the self-hosted Pyodide runtime only on explicit user opt-in with an honest notice of transfer size (13.0 MiB) and measured throttled cold-start time (~19.4 s).
-3. Repeat visits use a versioned service-worker cache (`chaoslab-runtime-v1-0.29.4` in [`web/public/sw.js`](web/public/sw.js)) with a visible reload-to-update banner (`SKIP_WAITING`). Measured warm-cache time-to-first-result (`orders`, seed `241`, `rough`, `baseline`, **0 `/runtime/` network requests**): **4.89 s** unthrottled, **6.65 s** at 4× CPU throttle.
+3. Repeat visits use a versioned service-worker cache (`chaoslab-runtime-v2-0.29.4` in [`web/public/sw.js`](web/public/sw.js)) with a visible reload-to-update banner (`SKIP_WAITING`). Measured warm-cache time-to-first-result (`orders`, seed `241`, `rough`, `baseline`, **0 `/runtime/` network requests**): **4.89 s** unthrottled, **6.65 s** at 4× CPU throttle.
 4. **Low-memory & mobile devices**: Live execution requires roughly **72 MiB of WebAssembly memory** (measured peak `71.88 MiB`) plus browser overhead (~56 MiB JS heap). If the runtime cannot start, times out, or runs out of memory on a constrained device, the Lab catches the failure and displays a friendly error notice rather than crashing. All static replays, diffs, and the leaderboard work on any device with zero runtime download.
 
 ## Evaluation Integrity Story & Frozen Seeds
@@ -120,7 +120,7 @@ Configure the Vercel project using [`vercel.json`](vercel.json) directly (do **n
 # Python tests (locked environment)
 PYTHONPATH=python .venv/bin/python -m pytest -q
 
-# Web lint, unit tests (29 Vitest tests), build, and E2E
+# Web lint, unit tests (37 Vitest tests), build, and E2E
 npm run lint --prefix web
 npm run test --prefix web
 python3 web/scripts/prepare_assets.py && npm run build --prefix web
