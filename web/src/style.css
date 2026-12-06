@@ -370,6 +370,7 @@ meter{width:100%;min-width:60px;display:block;margin-top:4px}
 .method-toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .method-toc a{display:block;padding:5px 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:.88rem}
 .method-toc a:hover{color:var(--accent);background:rgba(203,244,128,.07)}
+.toc-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--stroke)}
 .method-sections{display:grid;gap:14px}
 .method-section{padding:18px 20px}
 .method-section summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
