@@ -1,5 +1,7 @@
 # Architecture & Page-by-Page Guide
 
+**Live Deployment**: https://data-chaos-lab.vercel.app
+
 **Data Chaos Lab** is a browser-first data-cleaning benchmark that generates synthetic tabular datasets, injects deterministic, ledger-tracked corruptions, runs cleaners inside a Pyodide WebAssembly sandbox, and scores every cell against the clean reference table.
 
 ## System Overview
