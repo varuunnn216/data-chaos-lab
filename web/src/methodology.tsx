@@ -32,6 +32,9 @@ function Formula({ label, lhs, num, den, note }: { label: string; lhs: string; n
 
 export function Methodology({ evalSummary }: { evalSummary?: EvalSummary }) {
   const shortSha = evalSummary?.seedsSha256 ? `${evalSummary.seedsSha256.slice(0, 8)}…${evalSummary.seedsSha256.slice(-7)}` : "188c823a…42c7910";
+  const toggleAll = (open: boolean) => {
+    document.querySelectorAll<HTMLDetailsElement>(".method-section details").forEach((el) => { el.open = open; });
+  };
   return <>
     <div className="page-heading">
       <span className="page-eyebrow">Benchmark Specification</span>
@@ -52,6 +55,10 @@ export function Methodology({ evalSummary }: { evalSummary?: EvalSummary }) {
             </li>
           ))}
         </ol>
+        <div className="toc-actions">
+          <button type="button" className="chip" onClick={() => toggleAll(true)}>Expand all</button>
+          <button type="button" className="chip" onClick={() => toggleAll(false)}>Collapse all</button>
+        </div>
       </aside>
 
       <div className="method-sections">
