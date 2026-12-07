@@ -63,6 +63,8 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
   };
 
   const sortIndicator = (key: EvalSortKey) => (sortKey === key ? (sortDir === "desc" ? " ↓" : " ↑") : "");
+  const ariaSortFor = (key: EvalSortKey): "ascending" | "descending" | "none" =>
+    sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
 
   const fmtRange = (stat: StatBounds | null) =>
     stat ? <>{percent(stat.mean)}<small>{percent(stat.min)}–{percent(stat.max)}</small></> : "—";
@@ -158,11 +160,11 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
           <table className="lb-table responsive-cards">
             <thead>
               <tr>
-                <th><button type="button" className="sort-btn" onClick={() => toggleSort("label")}>Agent{sortIndicator("label")}</button></th>
+                <th aria-sort={ariaSortFor("label")}><button type="button" className="sort-btn" onClick={() => toggleSort("label")}>Agent{sortIndicator("label")}</button></th>
                 <th>Prompt</th>
-                <th><button type="button" className="sort-btn" onClick={() => toggleSort("f1")}>Cell Repair F1{sortIndicator("f1")}</button></th>
-                <th><button type="button" className="sort-btn" onClick={() => toggleSort("recovery")}>Recovery{sortIndicator("recovery")}</button></th>
-                <th><button type="button" className="sort-btn" onClick={() => toggleSort("damage")}>Damage{sortIndicator("damage")}</button></th>
+                <th aria-sort={ariaSortFor("f1")}><button type="button" className="sort-btn" onClick={() => toggleSort("f1")}>Cell Repair F1{sortIndicator("f1")}</button></th>
+                <th aria-sort={ariaSortFor("recovery")}><button type="button" className="sort-btn" onClick={() => toggleSort("recovery")}>Recovery{sortIndicator("recovery")}</button></th>
+                <th aria-sort={ariaSortFor("damage")}><button type="button" className="sort-btn" onClick={() => toggleSort("damage")}>Damage{sortIndicator("damage")}</button></th>
                 <th>Idempotent / Status</th>
                 <th className="col-action"><span className="sr-only">Details</span></th>
               </tr>
