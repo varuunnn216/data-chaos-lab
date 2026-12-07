@@ -309,6 +309,13 @@ describe("changes feed and both-axes scroll-to-change", () => {
     const pos = computeCellScrollPosition(12, 3, [164, 260, 190, 164], 52, 72, 480);
     expect(pos.top).toBe(624);
     expect(pos.left).toBeGreaterThan(0);
+    const origin = computeCellScrollPosition(0, 0, [164, 260], 52, 72, 480);
+    expect(origin).toEqual({ top: 0, left: 0 });
+  });
+
+  it("returns empty array when change feed filters match nothing", () => {
+    const items = buildChangeItems(feedRun, [0, 1, 2, 10]);
+    expect(filterChangeItems(items, "damaged", "Duplicate row")).toEqual([]);
   });
 });
 
