@@ -154,6 +154,9 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
               setPromptFilter("all");
             }}>Reset filters</button>
           )}
+          <span className="filter-count" role="status" aria-live="polite">
+            Showing {filteredRows.length} of {evalSummary.rows.length} rows
+          </span>
         </div>
 
         <div className="table-fit" aria-label="Held-out evaluation table">
