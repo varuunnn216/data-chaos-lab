@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
-  evalRowState, filterAndSortEvalRows, filterChangeItems, initial, keyOf, labels, pageTitle, percent,
-  prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey, route, sanitizeWorkerError,
-  shortStatusBadge, summarize, tokenizeInlineCode, visibleDiffRows,
+  evalRowState, filterAndSortEvalRows, filterChangeItems, inferChangeKind, initial, keyOf, labels,
+  pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey, route,
+  sanitizeWorkerError, shortStatusBadge, summarize, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -351,5 +351,27 @@ describe("page titles", () => {
     expect(pageTitle("leaderboard")).toBe("Leaderboard · Data Chaos Lab");
     expect(pageTitle("break")).toBe("Break It · Data Chaos Lab");
     expect(pageTitle("methodology")).toBe("Methodology · Data Chaos Lab");
+  });
+});
+
+describe("change kind inference and status badge edge cases", () => {
+  it("classifies duplicate, null, date, numeric, category, and text edits", () => {
+    expect(inferChangeKind("email", "a", "a", true)).toBe("Duplicate row");
+    expect(inferChangeKind("email", "∅", "a@b.com", false)).toBe("Missing / null");
+    expect(inferChangeKind("timestamp", "2024-01-01", "2024-01-01T00:00Z", false)).toBe("Date / timestamp");
+    expect(inferChangeKind("unit_price", "12.5", "12.5", false)).toBe("Numeric / unit");
+    expect(inferChangeKind("status", "SHIPPED", "shipped", false)).toBe("Category / enum");
+    expect(inferChangeKind("email", "a@b.com", "a@b.com", false)).toBe("Text / schema");
+  });
+
+  it("handles compound and unknown recording statuses cleanly", () => {
+    expect(shortStatusBadge("paused_budget / failed")).toEqual({
+      label: "paused / failed",
+      full: "paused_budget / failed",
+    });
+    expect(shortStatusBadge("custom_state")).toEqual({
+      label: "custom_state",
+      full: "custom_state",
+    });
   });
 });
