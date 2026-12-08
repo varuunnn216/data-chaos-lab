@@ -289,6 +289,7 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
   const [liveRun, setLiveRun] = useState<Run>();
   const [error, setError] = useState("");
   const [share, setShare] = useState("");
+  const [codeCopied, setCodeCopied] = useState(false);
   const key = replayKey(config);
   const match = config.level !== "custom" && index.runs.some((item) => replayKey(item.config) === key);
   const run = liveRun && route("lab", liveRun.config) === route("lab", config) ? liveRun : replay && replayKey(replay.config) === key ? replay : undefined;
@@ -326,8 +327,17 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
     {error && <p className="message error" role="alert">{error}</p>}
     {run ? <>
       <Scorecard run={run} /><Diff key={`${key}-${run === liveRun}`} run={run} />
-      <details className="panel code"><summary>Cleaner code and plan</summary><p>{run.plan}</p>
-        <p>Recorded cleaner runtime {run.runtimeMs.toFixed(1)} ms</p><pre><code>{run.code}</code></pre>
+      <details className="panel code"><summary>Cleaner code and plan</summary>
+        <div className="code-head">
+          <div><p>{run.plan}</p><p>Recorded cleaner runtime {run.runtimeMs.toFixed(1)} ms</p></div>
+          <button type="button" className="button secondary" onClick={() => {
+            navigator.clipboard?.writeText(run.code).then(() => {
+              setCodeCopied(true);
+              setTimeout(() => setCodeCopied(false), 1800);
+            }).catch(() => {});
+          }}>{codeCopied ? "Copied code" : "Copy code"}</button>
+        </div>
+        <pre><code>{run.code}</code></pre>
         <p className="code-note">Library source as shipped in the <code>chaoslab</code> package.</p></details>
     </> : !error && <p className="notice" role="status">{match ? "Loading static replay…" : "This configuration has no static replay. Select Run live to generate and score it."}</p>}
   </>;
