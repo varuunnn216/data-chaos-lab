@@ -236,6 +236,14 @@ export function Diff({ run }: { run: Run }) {
               </button>
             ))}
           </div>
+          {(statusFilter !== "all" || kindFilter !== "all") && (
+            <button type="button" className="chip" onClick={() => {
+              setStatusFilter("all");
+              setKindFilter("all");
+              setFeedStart(0);
+              if (feedPane.current) feedPane.current.scrollTop = 0;
+            }}>Reset filters</button>
+          )}
         </div>
 
         <div className="minimap-wrap" aria-label="Change density minimap">
@@ -337,7 +345,10 @@ export function Diff({ run }: { run: Run }) {
             </div>;
           })}
         </div>
-        <p className="table-count">{shown.length.toLocaleString("en")} rows · {visibleColIndices.length} of {run.columns.length} columns in view</p>
+        <p className="table-count" role="status" aria-live="polite">
+          {shown.length.toLocaleString("en")} rows · {visibleColIndices.length} of {run.columns.length} columns in view
+          {activeKey && ` · Focused cell ${activeKey}`}
+        </p>
       </div>
     )}
   </section>;
