@@ -69,6 +69,32 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
   const fmtRange = (stat: StatBounds | null) =>
     stat ? <>{percent(stat.mean)}<small>{percent(stat.min)}–{percent(stat.max)}</small></> : "—";
 
+  const exportLeaderboardCsv = () => {
+    const header = ["agent", "prompt_version", "datasets", "trials", "ok", "agent_failures", "f1_mean", "recovery_mean", "damage_mean", "idempotent"].join(",");
+    const lines = filteredRows.map((row) => {
+      const m = resolveEvalMetrics(row, datasetFilter);
+      const cols = [
+        `"${row.label.replace(/"/g, '""')}"`,
+        row.promptVersion,
+        `"${(row.coveredDatasets ?? "").replace(/"/g, '""')}"`,
+        m.trials,
+        m.ok,
+        m.agentFailures,
+        m.f1 ? m.f1.mean.toFixed(4) : "",
+        m.recovery ? m.recovery.mean.toFixed(4) : "",
+        m.damage ? m.damage.mean.toFixed(4) : "",
+        m.idempotent ?? "",
+      ];
+      return cols.join(",");
+    });
+    const url = URL.createObjectURL(new Blob([[header, ...lines].join("\n") + "\n"], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `chaoslab-leaderboard-${datasetFilter}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const renderStatusCell = (row: EvalRow, metrics: ReturnType<typeof resolveEvalMetrics>) => {
     const infraOnly = !row.hasRecording && row.note === "attempted, failed: infrastructure";
     if (infraOnly) {
@@ -157,6 +183,7 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
           <span className="filter-count" role="status" aria-live="polite">
             Showing {filteredRows.length} of {evalSummary.rows.length} rows
           </span>
+          <button type="button" className="chip" disabled={filteredRows.length === 0} onClick={exportLeaderboardCsv}>Export CSV</button>
         </div>
 
         <div className="table-fit" aria-label="Held-out evaluation table">
