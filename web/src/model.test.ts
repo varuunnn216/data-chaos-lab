@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
   evalRowState, filterAndSortEvalRows, filterChangeItems, inferChangeKind, initial, keyOf, labels,
-  pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey, route,
-  sanitizeWorkerError, shortStatusBadge, summarize, tokenizeInlineCode, visibleDiffRows,
+  pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey,
+  resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, shortStatusBadge, summarize,
+  tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -373,5 +374,33 @@ describe("change kind inference and status badge edge cases", () => {
       label: "custom_state",
       full: "custom_state",
     });
+  });
+});
+
+describe("CSV export and per-dataset metric resolution", () => {
+  it("serializes cleaned rows to RFC-4180 escaped CSV", () => {
+    const csv = runToCsv({
+      columns: ["name", "note", "amount"],
+      cleaned: [
+        [0, 'Alice, "A"', null, 42.5],
+        [1, "Bob", "line1\nline2", 10],
+      ],
+    });
+    expect(csv).toBe('row_id,name,note,amount\n0,"Alice, ""A""",,42.5\n1,Bob,"line1\nline2",10\n');
+  });
+
+  it("resolves overall, per-dataset, and missing-dataset leaderboard metrics", () => {
+    const row: EvalRow = {
+      id: "baseline", label: "Baseline", category: "deterministic", promptVersion: "deterministic",
+      coveredDatasets: "orders", datasetsList: ["orders"], note: null, hasRecording: true,
+      trials: 180, uniqueCases: 180, ok: 180, agentFailures: 0, infraFailures: 0,
+      f1: { mean: 0.346, min: 0.28, max: 0.43 }, recovery: null, damage: null, idempotent: "180/180",
+      byDataset: {
+        orders: { trials: 60, uniqueCases: 60, ok: 60, agentFailures: 0, f1: { mean: 0.31, min: 0.28, max: 0.35 }, recovery: null, damage: null, idempotent: "60/60" },
+      },
+    };
+    expect(resolveEvalMetrics(row, "all").trials).toBe(180);
+    expect(resolveEvalMetrics(row, "orders").f1?.mean).toBe(0.31);
+    expect(resolveEvalMetrics(row, "sensors").f1).toBeNull();
   });
 });
