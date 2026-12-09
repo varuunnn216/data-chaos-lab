@@ -421,6 +421,18 @@ export function pageTitle(page: Page): string {
   return titles[page];
 }
 
+function escapeCsvCell(value: unknown): string {
+  if (value == null) return "";
+  const str = String(value);
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+export function runToCsv(run: Pick<Run, "columns" | "cleaned">): string {
+  const header = ["row_id", ...run.columns].map(escapeCsvCell).join(",");
+  const rows = run.cleaned.map((row) => row.map(escapeCsvCell).join(","));
+  return [header, ...rows].join("\n") + "\n";
+}
+
 export function summarize(runs: Summary[]) {
   const baseAgents: Agent[] = ["baseline", "noop", "oracle"];
   const list: Agent[] = runs.some((r) => r.config.agent === "generic_baseline")
