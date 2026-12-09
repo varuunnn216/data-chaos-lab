@@ -245,7 +245,7 @@ export function BreakIt({
     <Controls config={config} index={index} onChange={change} disabled={live.busy} />
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions">
-      <div className="mode"><i /> {hasLive ? (live.busy ? `Live sweep (${result.runs.length}/${sweepConfigs.length} runs)` : "Live sweep") : "Static preset comparison (replay)"}</div>
+      <div className="mode" role="status" aria-live="polite"><i /> {hasLive ? (live.busy ? `Live sweep (${result.runs.length}/${sweepConfigs.length} runs)` : "Live sweep") : "Static preset comparison (replay)"}</div>
       <div className="actions">
         {config.level === "custom" && (
           <button type="button" className="button secondary" disabled={live.busy} onClick={() => change({ ...config, level: "rough", intensity: undefined })}>
