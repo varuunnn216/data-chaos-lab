@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  agents, datasets, initial, labels, levels, pageTitle, percent, primaryKeyReason, readRoute, replayKey, route,
+  agents, datasets, initial, labels, levels, pageTitle, percent, primaryKeyReason, readRoute, replayKey, route, runToCsv,
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run } from "./model";
 import { useLive } from "./useLive";
@@ -278,6 +278,15 @@ function download(run: Run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function downloadCsv(run: Run) {
+  const url = URL.createObjectURL(new Blob([runToCsv(run)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${replayKey(run.config)}-cleaned.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function fixtureForTests() {
   const search = new URLSearchParams(location.search);
   return search.has("timeout") ? "timeout" : search.has("copy") ? "copy" : undefined;
@@ -318,6 +327,7 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
       <div className="mode"><i /> {run === liveRun && run ? "Live result" : match ? "Static replay" : "Custom run"}</div>
       <div className="actions"><button className="button secondary" onClick={copy}>Copy share link</button>
         <button className="button secondary" disabled={!run} onClick={() => run && download(run)}>Export JSON</button>
+        <button className="button secondary" disabled={!run} onClick={() => run && downloadCsv(run)}>Export CSV</button>
         <button className="button primary" disabled={live.busy}
           onClick={() => live.run([config], true, ([result]) => setLiveRun(result as Run), import.meta.env.MODE === "test" ? fixtureForTests() : undefined)}>Run live</button>
       </div>
