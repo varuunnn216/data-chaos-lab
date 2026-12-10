@@ -272,6 +272,17 @@ export function filterChangeItems(
   });
 }
 
+export function searchChangeItems(items: ChangeItem[], query: string): ChangeItem[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((item) =>
+    String(item.rowId).includes(needle)
+    || item.column.toLowerCase().includes(needle)
+    || item.before.toLowerCase().includes(needle)
+    || item.after.toLowerCase().includes(needle),
+  );
+}
+
 export function computeCellScrollPosition(
   rowIndex: number,
   visibleColPos: number,
