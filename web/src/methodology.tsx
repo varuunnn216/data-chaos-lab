@@ -165,7 +165,7 @@ CLEANING RULES:
             <summary><h2>Runtime and sources</h2></summary>
             <div className="method-body">
               <p>Pyodide 0.29.4 runs Python 3.13.2 with pandas 2.3.3 and NumPy 2.2.5. The frontend uses Vite 8.4.0 and React 19.2.0. The same Python benchmark powers shipped examples and live runs.</p>
-              <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a></p>
+              <p><a href="/notices/SOURCES.txt">Runtime source information</a> · <a href="/notices/Pyodide-LICENSE.txt">Pyodide license notices</a> · <a href="#methodology" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top ↑</a></p>
             </div>
           </details>
         </SpotlightCard>
