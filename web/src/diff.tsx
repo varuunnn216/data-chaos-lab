@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIEvent } from "react";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition,
-  filterChangeItems, keyOf, prepareDiff, renderCell, visibleDiffRows,
+  filterChangeItems, keyOf, prepareDiff, renderCell, searchChangeItems, visibleDiffRows,
 } from "./model";
 import type { ChangeFeedStatus, Run, Status } from "./model";
 
@@ -29,6 +29,7 @@ export function Diff({ run }: { run: Run }) {
   const [filterRevision, setFilterRevision] = useState(0);
   const [statusFilter, setStatusFilter] = useState<ChangeFeedStatus | "all">("all");
   const [kindFilter, setKindFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [changeCursor, setChangeCursor] = useState(0);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [pendingFocusKey, setPendingFocusKey] = useState<string | null>(null);
@@ -53,8 +54,8 @@ export function Diff({ run }: { run: Run }) {
     return ["all", ...Array.from(set).sort()];
   }, [allChanges]);
   const filteredFeed = useMemo(
-    () => filterChangeItems(allChanges, statusFilter, kindFilter),
-    [allChanges, statusFilter, kindFilter],
+    () => searchChangeItems(filterChangeItems(allChanges, statusFilter, kindFilter), searchQuery),
+    [allChanges, statusFilter, kindFilter, searchQuery],
   );
 
   // Minimap: 48 buckets across all row IDs showing density of changes
@@ -236,10 +237,14 @@ export function Diff({ run }: { run: Run }) {
               </button>
             ))}
           </div>
-          {(statusFilter !== "all" || kindFilter !== "all") && (
+          <input type="search" className="feed-search" aria-label="Search changes by row, column, or value"
+            placeholder="Search row, column, or value…" value={searchQuery}
+            onChange={(event) => { setSearchQuery(event.target.value); setFeedStart(0); if (feedPane.current) feedPane.current.scrollTop = 0; }} />
+          {(statusFilter !== "all" || kindFilter !== "all" || searchQuery.trim() !== "") && (
             <button type="button" className="chip" onClick={() => {
               setStatusFilter("all");
               setKindFilter("all");
+              setSearchQuery("");
               setFeedStart(0);
               if (feedPane.current) feedPane.current.scrollTop = 0;
             }}>Reset filters</button>
