@@ -3,8 +3,8 @@ import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
   evalRowState, filterAndSortEvalRows, filterChangeItems, inferChangeKind, initial, keyOf, labels,
   pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey,
-  resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, shortStatusBadge, summarize,
-  tokenizeInlineCode, visibleDiffRows,
+  resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems, shortStatusBadge,
+  summarize, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -402,5 +402,24 @@ describe("CSV export and per-dataset metric resolution", () => {
     expect(resolveEvalMetrics(row, "all").trials).toBe(180);
     expect(resolveEvalMetrics(row, "orders").f1?.mean).toBe(0.31);
     expect(resolveEvalMetrics(row, "sensors").f1).toBeNull();
+  });
+});
+
+describe("changes feed search", () => {
+  const sampleItems = [
+    { key: "1:1", rowId: 1, rowIndex: 0, colIndex: 1, column: "email", before: " bad@b.com ", after: "bad@b.com", status: "fixed" as const, kindTag: "Text / schema" },
+    { key: "42:2", rowId: 42, rowIndex: 1, colIndex: 2, column: "order_date", before: "01/02/2024", after: "2024-01-02", status: "fixed" as const, kindTag: "Date / timestamp" },
+  ];
+
+  it("returns all items when query is empty or whitespace", () => {
+    expect(searchChangeItems(sampleItems, "")).toHaveLength(2);
+    expect(searchChangeItems(sampleItems, "   ")).toHaveLength(2);
+  });
+
+  it("matches case-insensitively across row ID, column name, and before/after values", () => {
+    expect(searchChangeItems(sampleItems, "42").map((i) => i.key)).toEqual(["42:2"]);
+    expect(searchChangeItems(sampleItems, "EMAIL").map((i) => i.key)).toEqual(["1:1"]);
+    expect(searchChangeItems(sampleItems, "2024-01-02").map((i) => i.key)).toEqual(["42:2"]);
+    expect(searchChangeItems(sampleItems, "missing-token")).toEqual([]);
   });
 });
