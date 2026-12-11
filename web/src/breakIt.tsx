@@ -236,6 +236,23 @@ export function BreakIt({
 
   const change = (next: Config) => { location.hash = route("break", next); };
 
+  const exportSweepCsv = () => {
+    const header = ["intensity", ...series.map((s) => `"${s.label.replace(/"/g, '""')}"`)].join(",");
+    const rows = xLabels.map((xName, i) => [
+      xName,
+      ...series.map((s) => {
+        const val = s.points[i]?.value;
+        return val == null ? "" : val.toFixed(4);
+      }),
+    ].join(","));
+    const url = URL.createObjectURL(new Blob([[header, ...rows].join("\n") + "\n"], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `chaoslab-break-${config.dataset}-${config.seed}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return <>
     <div className="page-heading">
       <span className="page-eyebrow">Stress Testing</span>
@@ -252,6 +269,7 @@ export function BreakIt({
             Reset to rough preset
           </button>
         )}
+        <button type="button" className="button secondary" disabled={series.length === 0} onClick={exportSweepCsv}>Export CSV</button>
         <button className="button primary" disabled={live.busy} onClick={startLiveSweep}>Run live sweep</button>
       </div>
     </div>
