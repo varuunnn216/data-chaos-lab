@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { InlineCode, SpotlightCard } from "./bits";
 import {
   agents, coveragePillClass, datasets, evalRowState, filterAndSortEvalRows,
@@ -34,6 +34,15 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
   const [sortKey, setSortKey] = useState<EvalSortKey>("f1");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!expandedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpandedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expandedId]);
 
   const groups = useMemo(() => summarize(index.runs), [index.runs]);
   const nonTrivialReplays = useMemo(
