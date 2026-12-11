@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIEvent } from "react";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition,
-  filterChangeItems, keyOf, prepareDiff, renderCell, searchChangeItems, visibleDiffRows,
+  filterChangeItems, keyOf, prepareDiff, renderCell, searchChangeItems,
+  summarizeChangeCounts, visibleDiffRows,
 } from "./model";
 import type { ChangeFeedStatus, Run, Status } from "./model";
 
@@ -57,6 +58,7 @@ export function Diff({ run }: { run: Run }) {
     () => searchChangeItems(filterChangeItems(allChanges, statusFilter, kindFilter), searchQuery),
     [allChanges, statusFilter, kindFilter, searchQuery],
   );
+  const statusCounts = useMemo(() => summarizeChangeCounts(allChanges), [allChanges]);
 
   // Minimap: 48 buckets across all row IDs showing density of changes
   const minimap = useMemo(() => {
@@ -225,7 +227,7 @@ export function Diff({ run }: { run: Run }) {
             {(["all", "fixed", "missed", "damaged", "injected"] as const).map((st) => (
               <button key={st} type="button" className={`chip${statusFilter === st ? " active" : ""}`}
                 onClick={() => { setStatusFilter(st); setFeedStart(0); if (feedPane.current) feedPane.current.scrollTop = 0; }}>
-                {st === "all" ? "All statuses" : statusLabel(st)}
+                {st === "all" ? `All (${statusCounts.all})` : `${statusLabel(st)} (${statusCounts[st]})`}
               </button>
             ))}
           </div>
