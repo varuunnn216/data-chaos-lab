@@ -283,6 +283,18 @@ export function searchChangeItems(items: ChangeItem[], query: string): ChangeIte
   );
 }
 
+export function summarizeChangeCounts(items: ChangeItem[]): Record<ChangeFeedStatus | "all", number> {
+  const counts: Record<ChangeFeedStatus | "all", number> = {
+    all: items.length,
+    fixed: 0,
+    missed: 0,
+    damaged: 0,
+    injected: 0,
+  };
+  for (const item of items) counts[item.status] += 1;
+  return counts;
+}
+
 export function computeCellScrollPosition(
   rowIndex: number,
   visibleColPos: number,
