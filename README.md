@@ -120,7 +120,7 @@ Configure the Vercel project using [`vercel.json`](vercel.json) directly (do **n
 # Python tests (locked environment)
 PYTHONPATH=python .venv/bin/python -m pytest -q
 
-# Web lint, unit tests (44 Vitest tests), build, and E2E
+# Web lint, unit tests (46 Vitest tests), build, and E2E
 npm run lint --prefix web
 npm run test --prefix web
 python3 web/scripts/prepare_assets.py && npm run build --prefix web
