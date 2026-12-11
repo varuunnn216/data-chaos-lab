@@ -4,7 +4,7 @@ import {
   evalRowState, filterAndSortEvalRows, filterChangeItems, inferChangeKind, initial, keyOf, labels,
   pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey,
   resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems, shortStatusBadge,
-  summarize, tokenizeInlineCode, visibleDiffRows,
+  summarize, summarizeChangeCounts, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -421,5 +421,21 @@ describe("changes feed search", () => {
     expect(searchChangeItems(sampleItems, "EMAIL").map((i) => i.key)).toEqual(["1:1"]);
     expect(searchChangeItems(sampleItems, "2024-01-02").map((i) => i.key)).toEqual(["42:2"]);
     expect(searchChangeItems(sampleItems, "missing-token")).toEqual([]);
+  });
+});
+
+describe("change status count summaries", () => {
+  it("counts all change feed statuses accurately", () => {
+    const items = [
+      { key: "1:0", rowId: 1, rowIndex: 0, colIndex: 0, column: "a", before: "x", after: "y", status: "fixed" as const, kindTag: "Text / schema" },
+      { key: "2:0", rowId: 2, rowIndex: 1, colIndex: 0, column: "a", before: "x", after: "x", status: "missed" as const, kindTag: "Text / schema" },
+      { key: "3:0", rowId: 3, rowIndex: 2, colIndex: 0, column: "a", before: "x", after: "z", status: "damaged" as const, kindTag: "Text / schema" },
+      { key: "4:0", rowId: 4, rowIndex: 3, colIndex: 0, column: "a", before: "x", after: "x", status: "fixed" as const, kindTag: "Text / schema" },
+    ];
+    expect(summarizeChangeCounts(items)).toEqual({ all: 4, fixed: 2, missed: 1, damaged: 1, injected: 0 });
+  });
+
+  it("returns zero counts for an empty change feed", () => {
+    expect(summarizeChangeCounts([])).toEqual({ all: 0, fixed: 0, missed: 0, damaged: 0, injected: 0 });
   });
 });
