@@ -83,6 +83,7 @@ export function Diff({ run }: { run: Run }) {
   const leftPane = useRef<HTMLDivElement>(null);
   const rightPane = useRef<HTMLDivElement>(null);
   const feedPane = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   const colWidths = useMemo(
     () => visibleColIndices.map((ci) => colWidthPx(run.columns[ci])),
@@ -163,6 +164,19 @@ export function Diff({ run }: { run: Run }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, gridChanges, changeCursor]);
 
+  useEffect(() => {
+    if (tab !== "feed") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      event.preventDefault();
+      searchInput.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab]);
+
   const scrollGrid = (event: UIEvent<HTMLDivElement>, side: number) => {
     const top = event.currentTarget.scrollTop;
     const left = event.currentTarget.scrollLeft;
@@ -239,8 +253,9 @@ export function Diff({ run }: { run: Run }) {
               </button>
             ))}
           </div>
-          <input type="search" className="feed-search" aria-label="Search changes by row, column, or value"
-            placeholder="Search row, column, or value…" value={searchQuery}
+          <input ref={searchInput} type="search" className="feed-search" aria-label="Search changes by row, column, or value"
+            placeholder="Search row, column, or value… (/)" value={searchQuery}
+            onKeyDown={(event) => { if (event.key === "Escape") { setSearchQuery(""); event.currentTarget.blur(); } }}
             onChange={(event) => { setSearchQuery(event.target.value); setFeedStart(0); if (feedPane.current) feedPane.current.scrollTop = 0; }} />
           {(statusFilter !== "all" || kindFilter !== "all" || searchQuery.trim() !== "") && (
             <button type="button" className="chip" onClick={() => {
