@@ -105,6 +105,10 @@ export type EvalSummary = {
 };
 export const initial: Config = { dataset: "orders", seed: 77, level: "rough", agent: "baseline" };
 export const percent = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
+export const formatDurationMs = (ms: number | null | undefined) => {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "—";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(1)} ms`;
+};
 export const replayKey = (cfg: Config) => [cfg.dataset, cfg.seed, cfg.level, cfg.agent].join("-");
 export const keyOf = (row: number, col: number) => `${row}:${col}`;
 export const renderCell = (value: unknown) =>
