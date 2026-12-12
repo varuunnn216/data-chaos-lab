@@ -2,7 +2,8 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  agents, datasets, initial, labels, levels, pageTitle, percent, primaryKeyReason, readRoute, replayKey, route, runToCsv,
+  agents, datasets, formatDurationMs, initial, labels, levels, pageTitle, percent,
+  primaryKeyReason, readRoute, replayKey, route, runToCsv,
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run } from "./model";
 import { useLive } from "./useLive";
@@ -339,7 +340,7 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
       <Scorecard run={run} /><Diff key={`${key}-${run === liveRun}`} run={run} />
       <details className="panel code"><summary>Cleaner code and plan</summary>
         <div className="code-head">
-          <div><p>{run.plan}</p><p>Recorded cleaner runtime {run.runtimeMs.toFixed(1)} ms</p></div>
+          <div><p>{run.plan}</p><p>Recorded cleaner runtime {formatDurationMs(run.runtimeMs)}</p></div>
           <button type="button" className="button secondary" onClick={() => {
             navigator.clipboard?.writeText(run.code).then(() => {
               setCodeCopied(true);
