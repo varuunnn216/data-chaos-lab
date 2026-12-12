@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
-  evalRowState, filterAndSortEvalRows, filterChangeItems, inferChangeKind, initial, keyOf, labels,
-  pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell, replayKey,
-  resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems, shortStatusBadge,
-  summarize, summarizeChangeCounts, tokenizeInlineCode, visibleDiffRows,
+  evalRowState, filterAndSortEvalRows, filterChangeItems, formatDurationMs, inferChangeKind,
+  initial, keyOf, labels, pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell,
+  replayKey, resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems,
+  shortStatusBadge, summarize, summarizeChangeCounts, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -437,5 +437,21 @@ describe("change status count summaries", () => {
 
   it("returns zero counts for an empty change feed", () => {
     expect(summarizeChangeCounts([])).toEqual({ all: 0, fixed: 0, missed: 0, damaged: 0, injected: 0 });
+  });
+});
+
+describe("duration formatting and inline code edge cases", () => {
+  it("formats sub-second, multi-second, null, and invalid durations", () => {
+    expect(formatDurationMs(310.24)).toBe("310.2 ms");
+    expect(formatDurationMs(1425)).toBe("1.43 s");
+    expect(formatDurationMs(0)).toBe("0.0 ms");
+    expect(formatDurationMs(null)).toBe("—");
+    expect(formatDurationMs(undefined)).toBe("—");
+    expect(formatDurationMs(-5)).toBe("—");
+  });
+
+  it("handles plain text without backticks in tokenizeInlineCode", () => {
+    expect(tokenizeInlineCode("No inline code here")).toEqual([{ type: "text", value: "No inline code here" }]);
+    expect(tokenizeInlineCode("")).toEqual([]);
   });
 });
