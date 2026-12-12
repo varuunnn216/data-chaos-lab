@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { InlineCode, SpotlightCard } from "./bits";
 import {
-  agents, coveragePillClass, datasets, evalRowState, filterAndSortEvalRows,
+  agents, coveragePillClass, datasets, evalRowState, filterAndSortEvalRows, formatDurationMs,
   labels, percent, replayKey, resolveEvalMetrics, route, shortStatusBadge, summarize,
 } from "./model";
 import type { Dataset, EvalRow, EvalSortKey, EvalSummary, ReplayIndex, StatBounds } from "./model";
@@ -246,7 +246,7 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
                               <div><dt>Schema validity</dt><dd>{percent(row.schemaValidity ?? null)}</dd></div>
                               <div><dt>Valid primary keys</dt><dd>{row.validPrimaryKeys ?? "—"}</dd></div>
                               <div><dt>Dup precision / recall</dt><dd>{percent(row.dupPrecision ?? null)} / {percent(row.dupRecall ?? null)}</dd></div>
-                              <div><dt>Mean runtime</dt><dd>{row.meanRuntimeMs != null ? `${row.meanRuntimeMs.toFixed(1)} ms` : "—"}</dd></div>
+                              <div><dt>Mean runtime</dt><dd>{formatDurationMs(row.meanRuntimeMs)}</dd></div>
                             </dl>
                             {row.note && <p className="drawer-note"><strong>Note:</strong> {row.note}</p>}
                           </div>
