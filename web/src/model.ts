@@ -460,6 +460,16 @@ export function runToCsv(run: Pick<Run, "columns" | "cleaned">): string {
   return [header, ...rows].join("\n") + "\n";
 }
 
+export function randomSeed(max = 999_999): number {
+  const bound = Math.max(1, Math.min(0xffffffff, Math.floor(max)));
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return (buf[0] % bound) + 1;
+  }
+  return Math.floor(Math.random() * bound) + 1;
+}
+
 export function summarize(runs: Summary[]) {
   const baseAgents: Agent[] = ["baseline", "noop", "oracle"];
   const list: Agent[] = runs.some((r) => r.config.agent === "generic_baseline")
