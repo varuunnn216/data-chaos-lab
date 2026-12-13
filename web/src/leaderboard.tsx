@@ -34,6 +34,7 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
   const [sortKey, setSortKey] = useState<EvalSortKey>("f1");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [mdCopied, setMdCopied] = useState(false);
 
   useEffect(() => {
     if (!expandedId) return;
@@ -102,6 +103,19 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
     link.download = `chaoslab-leaderboard-${datasetFilter}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const copyLeaderboardMarkdown = () => {
+    const header = "| Agent | Prompt | Cell Repair F1 | Recovery | Damage | Idempotent |";
+    const sep = "| --- | --- | ---: | ---: | ---: | ---: |";
+    const lines = filteredRows.map((row) => {
+      const m = resolveEvalMetrics(row, datasetFilter);
+      return `| ${row.label} | \`${row.promptVersion}\` | ${percent(m.f1?.mean ?? null)} | ${percent(m.recovery?.mean ?? null)} | ${percent(m.damage?.mean ?? null)} | ${m.idempotent ?? "—"} |`;
+    });
+    navigator.clipboard?.writeText([header, sep, ...lines].join("\n") + "\n").then(() => {
+      setMdCopied(true);
+      setTimeout(() => setMdCopied(false), 1800);
+    }).catch(() => {});
   };
 
   const renderStatusCell = (row: EvalRow, metrics: ReturnType<typeof resolveEvalMetrics>) => {
@@ -193,6 +207,7 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
             Showing {filteredRows.length} of {evalSummary.rows.length} rows
           </span>
           <button type="button" className="chip" disabled={filteredRows.length === 0} onClick={exportLeaderboardCsv}>Export CSV</button>
+          <button type="button" className="chip" disabled={filteredRows.length === 0} onClick={copyLeaderboardMarkdown}>{mdCopied ? "Copied MD" : "Copy Markdown"}</button>
         </div>
 
         <div className="table-fit" aria-label="Held-out evaluation table">
