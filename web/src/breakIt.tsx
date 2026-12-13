@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { agents, levels, percent, route } from "./model";
+import { agents, levels, percent, randomSeed, route } from "./model";
 import type { Agent, Config, EvalSummary, Kind, ReplayIndex, Summary } from "./model";
 import type { useLive } from "./useLive";
 
@@ -269,6 +269,7 @@ export function BreakIt({
             Reset to rough preset
           </button>
         )}
+        <button type="button" className="button secondary" disabled={live.busy} onClick={() => change({ ...config, seed: randomSeed() })}>Random seed</button>
         <button type="button" className="button secondary" disabled={series.length === 0} onClick={exportSweepCsv}>Export CSV</button>
         <button className="button primary" disabled={live.busy} onClick={startLiveSweep}>Run live sweep</button>
       </div>
