@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
   evalRowState, filterAndSortEvalRows, filterChangeItems, formatDurationMs, inferChangeKind,
-  initial, keyOf, labels, pageTitle, percent, prepareDiff, primaryKeyReason, readRoute, renderCell,
-  replayKey, resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems,
+  initial, keyOf, labels, pageTitle, percent, prepareDiff, primaryKeyReason, randomSeed, readRoute,
+  renderCell, replayKey, resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems,
   shortStatusBadge, summarize, summarizeChangeCounts, tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
@@ -453,5 +453,20 @@ describe("duration formatting and inline code edge cases", () => {
   it("handles plain text without backticks in tokenizeInlineCode", () => {
     expect(tokenizeInlineCode("No inline code here")).toEqual([{ type: "text", value: "No inline code here" }]);
     expect(tokenizeInlineCode("")).toEqual([]);
+  });
+});
+
+describe("random seed and changed-column edge cases", () => {
+  it("generates bounded positive integer seeds", () => {
+    for (let i = 0; i < 20; i++) {
+      const seed = randomSeed(500);
+      expect(Number.isInteger(seed)).toBe(true);
+      expect(seed).toBeGreaterThanOrEqual(1);
+      expect(seed).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it("returns an empty array from changedColumnIndices when nothing changed", () => {
+    expect(changedColumnIndices({ columns: ["a", "b"], statuses: [], injected: [] })).toEqual([]);
   });
 });
