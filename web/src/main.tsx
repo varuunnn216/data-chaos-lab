@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   agents, datasets, formatDurationMs, initial, labels, levels, pageTitle, percent,
-  primaryKeyReason, readRoute, replayKey, route, runToCsv,
+  primaryKeyReason, randomSeed, readRoute, replayKey, route, runToCsv,
 } from "./model";
 import type { Agent, Config, Dataset, EvalSummary, Kind, Page, ReplayIndex, Run } from "./model";
 import { useLive } from "./useLive";
@@ -326,7 +326,8 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions">
       <div className="mode"><i /> {run === liveRun && run ? "Live result" : match ? "Static replay" : "Custom run"}</div>
-      <div className="actions"><button className="button secondary" onClick={copy}>Copy share link</button>
+      <div className="actions"><button className="button secondary" onClick={() => change({ ...config, seed: randomSeed() })} disabled={live.busy}>Random seed</button>
+        <button className="button secondary" onClick={copy}>Copy share link</button>
         <button className="button secondary" disabled={!run} onClick={() => run && download(run)}>Export JSON</button>
         <button className="button secondary" disabled={!run} onClick={() => run && downloadCsv(run)}>Export CSV</button>
         <button className="button primary" disabled={live.busy}
