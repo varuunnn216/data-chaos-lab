@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIEvent } from "react";
 import {
-  buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition,
+  buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, computeMinimapBuckets,
   filterChangeItems, keyOf, prepareDiff, renderCell, searchChangeItems,
   summarizeChangeCounts, visibleDiffRows,
 } from "./model";
@@ -61,19 +61,10 @@ export function Diff({ run }: { run: Run }) {
   const statusCounts = useMemo(() => summarizeChangeCounts(allChanges), [allChanges]);
 
   // Minimap: 48 buckets across all row IDs showing density of changes
-  const minimap = useMemo(() => {
-    const buckets = 48;
-    const counts = new Array<number>(buckets).fill(0);
-    const hasDamage = new Array<boolean>(buckets).fill(false);
-    const total = Math.max(1, shown.length);
-    for (const item of filteredFeed) {
-      const b = Math.min(buckets - 1, Math.floor((item.rowIndex / total) * buckets));
-      counts[b] += 1;
-      if (item.status === "damaged") hasDamage[b] = true;
-    }
-    const maxCount = Math.max(1, ...counts);
-    return counts.map((count, idx) => ({ idx, count, ratio: count / maxCount, hasDamage: hasDamage[idx] }));
-  }, [filteredFeed, shown.length]);
+  const minimap = useMemo(
+    () => computeMinimapBuckets(filteredFeed, shown.length, 48),
+    [filteredFeed, shown.length],
+  );
 
   const rowHeight = 52;
   const feedRowHeight = 58;
@@ -239,7 +230,7 @@ export function Diff({ run }: { run: Run }) {
         <div className="filter-bar">
           <div className="chip-group" role="group" aria-label="Filter by status">
             {(["all", "fixed", "missed", "damaged", "injected"] as const).map((st) => (
-              <button key={st} type="button" className={`chip${statusFilter === st ? " active" : ""}`}
+              <button key={st} type="button" aria-pressed={statusFilter === st} className={`chip${statusFilter === st ? " active" : ""}`}
                 onClick={() => { setStatusFilter(st); setFeedStart(0); if (feedPane.current) feedPane.current.scrollTop = 0; }}>
                 {st === "all" ? `All (${statusCounts.all})` : `${statusLabel(st)} (${statusCounts[st]})`}
               </button>
@@ -247,7 +238,7 @@ export function Diff({ run }: { run: Run }) {
           </div>
           <div className="chip-group" role="group" aria-label="Filter by change type">
             {kindOptions.map((kind) => (
-              <button key={kind} type="button" className={`chip${kindFilter === kind ? " active" : ""}`}
+              <button key={kind} type="button" aria-pressed={kindFilter === kind} className={`chip${kindFilter === kind ? " active" : ""}`}
                 onClick={() => { setKindFilter(kind); setFeedStart(0); if (feedPane.current) feedPane.current.scrollTop = 0; }}>
                 {kind === "all" ? "All types" : kind}
               </button>
