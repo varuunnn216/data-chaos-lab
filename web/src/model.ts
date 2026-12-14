@@ -470,6 +470,26 @@ export function randomSeed(max = 999_999): number {
   return Math.floor(Math.random() * bound) + 1;
 }
 
+export type MinimapBucket = { idx: number; count: number; ratio: number; hasDamage: boolean };
+
+export function computeMinimapBuckets(
+  items: Pick<ChangeItem, "rowIndex" | "status">[],
+  totalRows: number,
+  buckets = 48,
+): MinimapBucket[] {
+  const size = Math.max(1, Math.floor(buckets));
+  const counts = new Array<number>(size).fill(0);
+  const hasDamage = new Array<boolean>(size).fill(false);
+  const total = Math.max(1, totalRows);
+  for (const item of items) {
+    const b = Math.min(size - 1, Math.max(0, Math.floor((item.rowIndex / total) * size)));
+    counts[b] += 1;
+    if (item.status === "damaged") hasDamage[b] = true;
+  }
+  const maxCount = Math.max(1, ...counts);
+  return counts.map((count, idx) => ({ idx, count, ratio: count / maxCount, hasDamage: hasDamage[idx] }));
+}
+
 export function summarize(runs: Summary[]) {
   const baseAgents: Agent[] = ["baseline", "noop", "oracle"];
   const list: Agent[] = runs.some((r) => r.config.agent === "generic_baseline")
