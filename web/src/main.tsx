@@ -326,7 +326,10 @@ function Lab({ config, index }: { config: Config; index: ReplayIndex }) {
     <Corruptions config={config} index={index} change={change} disabled={live.busy} />
     <div className="lab-actions">
       <div className="mode"><i /> {run === liveRun && run ? "Live result" : match ? "Static replay" : "Custom run"}</div>
-      <div className="actions"><button className="button secondary" onClick={() => change({ ...config, seed: randomSeed() })} disabled={live.busy}>Random seed</button>
+      <div className="actions">{replayKey(config) !== replayKey(initial) && (
+        <button className="button secondary" onClick={() => change(initial)} disabled={live.busy}>Reset defaults</button>
+      )}
+        <button className="button secondary" onClick={() => change({ ...config, seed: randomSeed() })} disabled={live.busy}>Random seed</button>
         <button className="button secondary" onClick={copy}>Copy share link</button>
         <button className="button secondary" disabled={!run} onClick={() => run && download(run)}>Export JSON</button>
         <button className="button secondary" disabled={!run} onClick={() => run && downloadCsv(run)}>Export CSV</button>
