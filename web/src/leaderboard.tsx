@@ -172,14 +172,14 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
         <div className="filter-bar">
           <div className="chip-group" role="group" aria-label="Filter by agent type">
             {(["all", "deterministic", "llm"] as const).map((cat) => (
-              <button key={cat} type="button" className={`chip${categoryFilter === cat ? " active" : ""}${cat === "llm" ? " chip-llm" : ""}`} onClick={() => setCategoryFilter(cat)}>
+              <button key={cat} type="button" aria-pressed={categoryFilter === cat} className={`chip${categoryFilter === cat ? " active" : ""}${cat === "llm" ? " chip-llm" : ""}`} onClick={() => setCategoryFilter(cat)}>
                 {cat === "all" ? "All agents" : cat === "deterministic" ? "Deterministic" : "LLM"}
               </button>
             ))}
           </div>
           <div className="chip-group" role="group" aria-label="Filter by dataset">
             {(["all", "orders", "sensors", "catalog"] as const).map((ds) => (
-              <button key={ds} type="button" className={`chip${datasetFilter === ds ? " active" : ""}`} onClick={() => setDatasetFilter(ds)}>
+              <button key={ds} type="button" aria-pressed={datasetFilter === ds} className={`chip${datasetFilter === ds ? " active" : ""}`} onClick={() => setDatasetFilter(ds)}>
                 {ds === "all" ? "All datasets" : datasets[ds].name}
               </button>
             ))}
@@ -191,7 +191,7 @@ export function Leaderboard({ index, evalSummary }: { index: ReplayIndex; evalSu
               ["pandas-clean-v2", "Prompt v2"],
               ["pandas-clean-v1", "Prompt v1"],
             ] as const).map(([val, label]) => (
-              <button key={val} type="button" className={`chip${promptFilter === val ? " active" : ""}`} onClick={() => setPromptFilter(val)}>
+              <button key={val} type="button" aria-pressed={promptFilter === val} className={`chip${promptFilter === val ? " active" : ""}`} onClick={() => setPromptFilter(val)}>
                 {label}
               </button>
             ))}
