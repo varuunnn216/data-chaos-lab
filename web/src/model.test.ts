@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, coveragePillClass,
-  evalRowState, filterAndSortEvalRows, filterChangeItems, formatDurationMs, inferChangeKind,
-  initial, keyOf, labels, pageTitle, percent, prepareDiff, primaryKeyReason, randomSeed, readRoute,
-  renderCell, replayKey, resolveEvalMetrics, route, runToCsv, sanitizeWorkerError, searchChangeItems,
-  shortStatusBadge, summarize, summarizeChangeCounts, tokenizeInlineCode, visibleDiffRows,
+  buildChangeItems, cellState, changedColumnIndices, computeCellScrollPosition, computeMinimapBuckets,
+  coveragePillClass, evalRowState, filterAndSortEvalRows, filterChangeItems, formatDurationMs,
+  inferChangeKind, initial, keyOf, labels, pageTitle, percent, prepareDiff, primaryKeyReason,
+  randomSeed, readRoute, renderCell, replayKey, resolveEvalMetrics, route, runToCsv,
+  sanitizeWorkerError, searchChangeItems, shortStatusBadge, summarize, summarizeChangeCounts,
+  tokenizeInlineCode, visibleDiffRows,
 } from "./model";
 import { formatCountValue } from "./bits";
 import type { Config, EvalRow, Kind, Run, Summary } from "./model";
@@ -468,5 +469,26 @@ describe("random seed and changed-column edge cases", () => {
 
   it("returns an empty array from changedColumnIndices when nothing changed", () => {
     expect(changedColumnIndices({ columns: ["a", "b"], statuses: [], injected: [] })).toEqual([]);
+  });
+});
+
+describe("minimap density buckets", () => {
+  it("distributes change items across buckets, tracks damage flags, and normalizes ratios", () => {
+    const items = [
+      { rowIndex: 0, status: "fixed" as const },
+      { rowIndex: 1, status: "fixed" as const },
+      { rowIndex: 9, status: "damaged" as const },
+    ];
+    const buckets = computeMinimapBuckets(items, 10, 5);
+    expect(buckets).toHaveLength(5);
+    expect(buckets[0]).toEqual({ idx: 0, count: 2, ratio: 1, hasDamage: false });
+    expect(buckets[4]).toEqual({ idx: 4, count: 1, ratio: 0.5, hasDamage: true });
+    expect(buckets[2]).toEqual({ idx: 2, count: 0, ratio: 0, hasDamage: false });
+  });
+
+  it("handles an empty item list safely with zero counts", () => {
+    const buckets = computeMinimapBuckets([], 100, 4);
+    expect(buckets).toHaveLength(4);
+    expect(buckets.every((b) => b.count === 0 && b.ratio === 0 && !b.hasDamage)).toBe(true);
   });
 });
